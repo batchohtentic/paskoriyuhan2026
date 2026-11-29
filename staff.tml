@@ -17,17 +17,19 @@
   // ===========================================================================
 </script>
 <script>
-  // Installable app: home-screen icon, opens full screen and even without signal (files: manifest*.webmanifest, sw.js, icons/)
+  // The staff page installs as an app ("Race Staff": home-screen icon, full screen, opens even without signal).
+  // Files next to index.html: manifest-staff.webmanifest, sw.js, icons/. The public website is not an app.
   (function () {
     var p = location.pathname, staff = /(^|\/)staff(\.html|\/(index\.html)?)?$/i.test(p);
     var base = /\/staff\/(index\.html)?$/i.test(p) ? '../' : '';
-    window.__pwa = { staff: staff, base: base };
+    window.__pwa = staff ? { staff: true, base: base } : null;
+    if (!staff) return;
     var h = document.head;
     var link = function (rel, href) { var l = document.createElement('link'); l.rel = rel; l.href = base + href; h.appendChild(l); };
     var meta = function (n, c) { var m = document.createElement('meta'); m.name = n; m.content = c; h.appendChild(m); };
-    link('manifest', staff ? 'manifest-staff.webmanifest' : 'manifest.webmanifest');
-    link('apple-touch-icon', staff ? 'icons/apple-touch-icon-staff.png' : 'icons/apple-touch-icon.png');
-    meta('apple-mobile-web-app-title', staff ? 'Race Staff' : 'Paskoriyuhan');
+    link('manifest', 'manifest-staff.webmanifest');
+    link('apple-touch-icon', 'icons/apple-touch-icon-staff.png');
+    meta('apple-mobile-web-app-title', 'Race Staff');
     meta('apple-mobile-web-app-capable', 'yes');
     meta('mobile-web-app-capable', 'yes');
     meta('apple-mobile-web-app-status-bar-style', 'black');
@@ -758,7 +760,6 @@
   .fb-out b { display: block; font-size: 18px; }
   .fb-out small { font-size: 13.5px; color: rgba(255, 255, 255, .85); }
   /* ---------- 📲 install as an app ---------- */
-  .hero-inst { margin-top: 14px; }
   .inst-sheet { position: fixed; inset: 0; z-index: 80; display: grid; place-items: end center; padding: 16px; background: rgba(20, 8, 8, .55); }
   @media (min-width: 600px) { .inst-sheet { place-items: center; } }
   .inst-box { position: relative; display: grid; justify-items: center; gap: 10px; width: min(440px, 100%); padding: 24px 20px 18px; border-radius: 22px;
@@ -1228,7 +1229,6 @@ window.__startApp = function () {
     $('#foot').innerHTML = '<div class="wrap">' + (i.logo ? '<img class="foot-logo" src="' + safeUrl(i.logo) + '" alt="" referrerpolicy="no-referrer" onerror="this.remove()">' : '') + '<b>' + esc(i.eventName) + '</b>' +
       (i.footer ? '<div>' + esc(i.footer) + '</div>' : '') +
       (bits.length ? '<div class="row">' + bits.join('') + '</div>' : '') +
-      (instCan() ? '<div class="row">' + instBtn('btn sm') + '</div>' : '') +
       '<div class="fine">Updated ' + esc(DATA.generatedAt) + ' · new posts appear on this page automatically within seconds.</div></div>';
   }
 
@@ -1340,7 +1340,7 @@ window.__startApp = function () {
     var hero = '<section class="hero' + (logo ? ' has-logo' : '') + '">' + logo + '<div class="eyebrow">' + esc(i.organizer || 'Official event updates') + '</div><h1>' + title + '</h1>' +
       (i.tagline ? '<p>' + esc(i.tagline) + '</p>' : '') +
       (chips.length ? '<div class="meta">' + chips.map(function (c) { return '<span>' + c + '</span>'; }).join('') + '</div>' : '') +
-      (i.countdownMs ? '<div class="countdown" id="countdown"></div>' : '') + (instCan() ? '<div class="hero-inst">' + instBtn('btn') + '</div>' : '') + '</section>';
+      (i.countdownMs ? '<div class="countdown" id="countdown"></div>' : '') + '</section>';
 
     var live = liveNow();
     var liveSec = live.length ? '<section class="sec"><h2><span class="badge live">Live</span> Happening now</h2><div class="live-strip">' +
@@ -3232,7 +3232,7 @@ window.__startApp = function () {
       '</section>';
   }
 
-  // ---------------- 📲 INSTALL AS AN APP (home-screen icon; only on the GitHub website) ----------------
+  // ---------------- 📲 INSTALL THE STAFF PAGE AS AN APP ("Race Staff"; staff.html on the GitHub website only) ----------------
   // Android/computer Chrome: the browser's own install window. iPhone (and others): short steps to add it to the home screen.
   var INST = { ev: null, done: false };
   window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); INST.ev = e; });
@@ -3240,9 +3240,9 @@ window.__startApp = function () {
   function instApp() {                             // opened from the home-screen icon
     try { return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true; } catch (err) { return false; }
   }
-  function instCan() { return !!window.__pwa && !instApp() && !INST.done; }
+  function instCan() { return !!(window.__pwa && window.__pwa.staff) && !instApp() && !INST.done; }
   function instBtn(cls) {
-    return instCan() ? '<button type="button" class="' + cls + '" data-install>📲 ' + (window.__pwa.staff ? 'Install the staff app' : 'Install the app') + '</button>' : '';
+    return instCan() ? '<button type="button" class="' + cls + '" data-install>📲 Install the staff app</button>' : '';
   }
   function instUi() { if (!instCan()) document.querySelectorAll('[data-install]').forEach(function (b) { b.remove(); }); }
   function instGo() {
@@ -3255,7 +3255,7 @@ window.__startApp = function () {
     instSheet();
   }
   function instSheet() {
-    var staff = window.__pwa && window.__pwa.staff, ua = navigator.userAgent;
+    var ua = navigator.userAgent;
     var ios = /iphone|ipad|ipod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
     var steps = ios ? ['Open this page in <b>Safari</b>.', 'Tap the <b>Share</b> button (the square with an arrow pointing up).', 'Tap <b>Add to Home Screen</b>, then <b>Add</b>.']
       : /android/i.test(ua) ? ['Open this page in <b>Chrome</b>.', 'Tap the <b>⋮</b> menu at the top right.', 'Tap <b>Add to Home screen</b> or <b>Install app</b>, then <b>Install</b>.']
@@ -3263,8 +3263,8 @@ window.__startApp = function () {
     var el = document.createElement('div');
     el.className = 'inst-sheet'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'inst-h');
     el.innerHTML = '<div class="inst-box"><button type="button" class="inst-x" data-inst-close aria-label="Close">✕</button>' +
-      '<img src="' + (window.__pwa ? window.__pwa.base : '') + 'icons/' + (staff ? 'staff-192.png' : 'icon-192.png') + '" alt="" width="72" height="72">' +
-      '<h2 id="inst-h">Install “' + (staff ? 'Race Staff' : 'Paskoriyuhan') + '”</h2>' +
+      '<img src="' + (window.__pwa ? window.__pwa.base : '') + 'icons/staff-192.png" alt="" width="72" height="72">' +
+      '<h2 id="inst-h">Install “Race Staff”</h2>' +
       '<p>An icon on your home screen: it opens full screen like an app, and still opens when there is no signal.</p>' +
       '<ol>' + steps.map(function (s) { return '<li>' + s + '</li>'; }).join('') + '</ol>' +
       '<button type="button" class="btn" data-inst-close>OK</button></div>';
@@ -5368,10 +5368,17 @@ window.__startApp = function () {
       }
     })();
   }
-  // the installable app: keeps a copy of this page so it opens even without signal (newest page first when online)
+  // the Race Staff app keeps a copy of the staff page so it opens even without signal (newest page first when online);
+  // the public website is not an app: a copy saved by an earlier version for the whole website is removed
   try {
     if ('serviceWorker' in navigator && (location.protocol === 'https:' || /^(localhost|127\.0\.0\.1)$/.test(location.hostname))) {
-      window.addEventListener('load', function () { navigator.serviceWorker.register((window.__pwa ? window.__pwa.base : '') + 'sw.js').catch(function () {}); });
+      window.addEventListener('load', function () {
+        var sw = navigator.serviceWorker;
+        if (sw.getRegistrations) sw.getRegistrations().then(function (rs) {
+          rs.forEach(function (r) { if (!/\/staff(\.html|\/)$/i.test(r.scope)) r.unregister(); });
+        }).catch(function () {});
+        if (window.__pwa) sw.register(window.__pwa.base + 'sw.js', { scope: window.__pwa.base ? './' : 'staff.html' }).catch(function () {});
+      });
     }
   } catch (e) {}
 })();
