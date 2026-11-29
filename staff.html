@@ -13,7 +13,7 @@
 <script>
   // ===== CONNECTION TO YOUR GOOGLE SHEET =====================================
   // Your Apps Script web app link (Deploy → Manage deployments → Web app URL, ends in /exec):
-  var API_URL = 'https://script.google.com/macros/s/AKfycbxEp5F-kZdh94qHTgMBtJGSP9qOMXw1LvAB1b84e3iOYyXGxslRM2mVCy5z8gOylkh2Vg/exec';
+  var API_URL = 'https://script.google.com/macros/s/AKfycbxdejO7xOXtWAVvni0Ak0QqIQeFLHc4Vv-jytXerG8E2qoEXURTvEdAGRxWY6vjrVhKAQ/exec';
   // ===========================================================================
 </script>
 <script>
@@ -769,7 +769,16 @@
   .inst-box p { margin: 0; font-size: 14.5px; color: var(--ink2); }
   .inst-box ol { justify-self: stretch; display: grid; gap: 6px; margin: 4px 0 6px; padding-left: 22px; text-align: left; font-size: 15px; }
   .inst-x { position: absolute; top: 8px; right: 10px; padding: 6px; border: 0; background: none; font-size: 20px; color: var(--muted); cursor: pointer; }
-  .wl-inst { justify-self: start; margin-top: 10px; }
+  .wl-inst { margin-top: 12px; }
+  .inst-big { justify-content: center; justify-self: stretch; padding: 14px 18px; font-size: 17px; text-decoration: none; }
+  .inst-box .btn.ghost { justify-self: center; }
+  .inst-box .btn[hidden], .inst-wait[hidden] { display: none; }
+  .inst-wait { display: flex; align-items: center; gap: 10px; text-align: left; font-size: 14px !important; }
+  .inst-spin { flex: none; width: 18px; height: 18px; border-radius: 50%; border: 3px solid var(--line); border-top-color: var(--pine2); animation: instSpin 1s linear infinite; }
+  @keyframes instSpin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .inst-spin { animation: none; } }
+  .inst-msg:empty { display: none; }
+  .inst-msg { font-weight: 700; color: var(--ok) !important; overflow-wrap: anywhere; }
   /* ---------- 👋 staff welcome dashboard (sign-in screen) ---------- */
   .m-wrap.wl { max-width: 1000px; gap: 16px; }
   .wl-hero { display: grid; gap: 16px; padding: 20px; border-radius: 22px; color: #fff; box-shadow: var(--shadow);
@@ -3233,10 +3242,13 @@ window.__startApp = function () {
   }
 
   // ---------------- 📲 INSTALL THE STAFF PAGE AS AN APP ("Race Staff"; staff.html on the GitHub website only) ----------------
-  // Android/computer Chrome: the browser's own install window. iPhone (and others): short steps to add it to the home screen.
-  var INST = { ev: null, done: false };
-  window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); INST.ev = e; });
-  window.addEventListener('appinstalled', function () { INST.ev = null; INST.done = true; instUi(); });
+  // As direct as each phone allows: Android/computer Chrome → Chrome's own Install window in one tap (when Chrome is not
+  // ready yet, the window waits and shows "Install now" the moment it is); a link opened inside Messenger/Facebook →
+  // "Open in Chrome" (those built-in browsers cannot install); iPhone → Apple allows no install button, so the shortest steps.
+  // staff.html?install opens this window by itself: share that link with marshals.
+  var INST = { ev: null, done: false, sheet: null };
+  window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); INST.ev = e; instReady(); });
+  window.addEventListener('appinstalled', function () { INST.ev = null; INST.done = true; instClose(); instUi(); });
   function instApp() {                             // opened from the home-screen icon
     try { return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true; } catch (err) { return false; }
   }
@@ -3245,32 +3257,81 @@ window.__startApp = function () {
     return instCan() ? '<button type="button" class="' + cls + '" data-install>📲 Install the staff app</button>' : '';
   }
   function instUi() { if (!instCan()) document.querySelectorAll('[data-install]').forEach(function (b) { b.remove(); }); }
-  function instGo() {
-    if (INST.ev) {
-      var ev = INST.ev;
-      try { ev.prompt(); } catch (err) { instSheet(); return; }
-      Promise.resolve(ev.userChoice).then(function (c) { if (c && c.outcome === 'accepted') { INST.done = true; INST.ev = null; instUi(); } });
-      return;
-    }
-    instSheet();
-  }
-  function instSheet() {
+  function instEnv() {
     var ua = navigator.userAgent;
-    var ios = /iphone|ipad|ipod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-    var steps = ios ? ['Open this page in <b>Safari</b>.', 'Tap the <b>Share</b> button (the square with an arrow pointing up).', 'Tap <b>Add to Home Screen</b>, then <b>Add</b>.']
-      : /android/i.test(ua) ? ['Open this page in <b>Chrome</b>.', 'Tap the <b>⋮</b> menu at the top right.', 'Tap <b>Add to Home screen</b> or <b>Install app</b>, then <b>Install</b>.']
-      : ['Open this page in <b>Chrome</b> or <b>Edge</b>.', 'Click the <b>install</b> icon at the right end of the address bar, or open the <b>⋮</b> menu and choose the install option.'];
+    return {
+      ios: /iphone|ipad|ipod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1),
+      android: /android/i.test(ua),
+      inapp: /FBAN|FBAV|FB_IAB|FBIOS|Messenger|Instagram|Line\/|MicroMessenger|TikTok|Snapchat|; wv\)/i.test(ua),   // apps' built-in browsers
+      iosOther: /CriOS|EdgiOS|FxiOS/i.test(ua), samsung: /SamsungBrowser/i.test(ua)
+    };
+  }
+  function instLink() { return location.origin + location.pathname + '?install=1'; }
+  function instPrompt() {                          // Chrome's own Install window (needs a tap: this runs inside one)
+    var ev = INST.ev;
+    if (!ev) return false;
+    INST.ev = null;                                // each install window can be shown once; Chrome offers a new one later
+    try { ev.prompt(); } catch (err) { return false; }
+    Promise.resolve(ev.userChoice).then(function (c) { if (c && c.outcome === 'accepted') { INST.done = true; instClose(); instUi(); } });
+    return true;
+  }
+  function instGo() { if (!instPrompt()) instSheet(); }
+  function instReady() {                           // Chrome now allows installing: the waiting window gets its button
+    var sh = INST.sheet;
+    if (!sh) return;
+    var now = sh.querySelector('[data-inst-now]'), wait = sh.querySelector('.inst-wait');
+    if (now) now.hidden = false;
+    if (wait) wait.hidden = true;
+  }
+  function instClose() { if (INST.sheet) { INST.sheet.remove(); INST.sheet = null; } }
+  function instSheet() {
+    instClose();
+    var env = instEnv(), link = instLink(), head, text, body = '', steps = [];
+    if (env.android && env.inapp) {
+      head = 'Open in Chrome to install';
+      text = 'This page is open inside Messenger or Facebook, which cannot install apps. Open it in Chrome, then tap Install.';
+      body = '<a class="btn inst-big" href="intent://' + esc(link.replace(/^https?:\/\//, '')) + '#Intent;scheme=' + location.protocol.replace(':', '') +
+        ';package=com.android.chrome;S.browser_fallback_url=' + encodeURIComponent(link) + ';end">Open in Chrome</a>';
+      steps = ['Nothing happens? Tap <b>⋮</b> at the top right → <b>Open in browser</b> (or <b>Open in Chrome</b>).', 'In Chrome, tap <b>Install now</b>.'];
+    } else if (env.ios && env.inapp) {
+      head = 'Open in Safari to install';
+      text = 'This page is open inside Messenger or Facebook, which cannot install apps.';
+      body = '<button type="button" class="btn inst-big" data-inst-copy>Copy the link</button>';
+      steps = ['Tap <b>⋯</b> → <b>Open in Safari</b> (or <b>Open in external browser</b>). Or copy the link and paste it in Safari.',
+        'In Safari, tap the <b>Share</b> button (square with an arrow up) at the bottom.', 'Tap <b>Add to Home Screen</b>, then <b>Add</b>.'];
+    } else if (env.ios) {
+      head = 'Add “Race Staff” to your Home Screen';
+      text = 'iPhones have no install button for websites: it takes 3 taps.';
+      steps = env.iosOther ? ['Tap the <b>Share</b> button (square with an arrow up) next to the address bar.', 'Tap <b>Add to Home Screen</b>.', 'Tap <b>Add</b>.']
+        : ['Tap the <b>Share</b> button (square with an arrow up) at the bottom of Safari.', 'Scroll down, tap <b>Add to Home Screen</b>.', 'Tap <b>Add</b>.'];
+    } else {
+      head = 'Install “Race Staff”';
+      text = 'An icon on your home screen: it opens full screen like an app, and still opens when there is no signal.';
+      body = '<button type="button" class="btn inst-big" data-inst-now' + (INST.ev ? '' : ' hidden') + '>📲 Install now</button>' +
+        '<p class="inst-wait"' + (INST.ev ? ' hidden' : '') + '><span class="inst-spin" aria-hidden="true"></span>Getting the install ready – Chrome allows it after a few seconds on this page. ' +
+        'Keep this open; an <b>Install now</b> button appears here.</p>';
+      steps = env.samsung ? ['Or now: tap <b>≡</b> (menu) → <b>Add page to</b> → <b>Home screen</b>.']
+        : env.android ? ['Or now: tap <b>⋮</b> at the top right → <b>Add to Home screen</b> or <b>Install app</b> → <b>Install</b>.']
+        : ['Or now: click the <b>install</b> icon at the right end of the address bar.'];
+      steps.push('Already installed? Open <b>Race Staff</b> from your home screen.');
+    }
     var el = document.createElement('div');
     el.className = 'inst-sheet'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'inst-h');
     el.innerHTML = '<div class="inst-box"><button type="button" class="inst-x" data-inst-close aria-label="Close">✕</button>' +
       '<img src="' + (window.__pwa ? window.__pwa.base : '') + 'icons/staff-192.png" alt="" width="72" height="72">' +
-      '<h2 id="inst-h">Install “Race Staff”</h2>' +
-      '<p>An icon on your home screen: it opens full screen like an app, and still opens when there is no signal.</p>' +
-      '<ol>' + steps.map(function (s) { return '<li>' + s + '</li>'; }).join('') + '</ol>' +
-      '<button type="button" class="btn" data-inst-close>OK</button></div>';
+      '<h2 id="inst-h">' + head + '</h2><p>' + text + '</p>' + body +
+      (steps.length ? '<ol>' + steps.map(function (s) { return '<li>' + s + '</li>'; }).join('') + '</ol>' : '') +
+      '<p class="inst-msg" role="status"></p><button type="button" class="btn ghost" data-inst-close>Close</button></div>';
     document.body.appendChild(el);
-    el.addEventListener('click', function (e) { if (e.target === el || e.target.closest('[data-inst-close]')) el.remove(); });
-    var ok = el.querySelector('.btn'); if (ok) ok.focus();
+    INST.sheet = el;
+    el.addEventListener('click', function (e) {
+      if (e.target === el || e.target.closest('[data-inst-close]')) { instClose(); return; }
+      if (e.target.closest('[data-inst-now]')) { if (!instPrompt()) e.target.closest('[data-inst-now]').hidden = true; return; }
+      if (e.target.closest('[data-inst-copy]')) {
+        var msg = el.querySelector('.inst-msg'), done = function (ok) { msg.textContent = ok ? '✓ Link copied – paste it in Safari.' : link; };
+        try { navigator.clipboard.writeText(link).then(function () { done(true); }, function () { done(false); }); } catch (err) { done(false); }
+      }
+    });
   }
 
   // ---------------- 👋 STAFF WELCOME DASHBOARD (the sign-in screen of staff.html and ?page=marshal) ----------------
@@ -3347,7 +3408,7 @@ window.__startApp = function () {
     perm('camera', '📷', 'Camera', 'Allowed – ready to scan bib QR codes', 'The phone asks the first time you scan – tap Allow');
     perm('microphone', '🎤', 'Microphone', 'Allowed – walkie-talkie ready', 'The phone asks the first time you hold 🎤 – tap Allow');
     rows.push(['🔊', 'Sound', 'Turn the volume up – Race HQ messages beep, voice messages play by themselves', '']);
-    if (window.__pwa) rows.push(instApp() ? ['📲', 'App', 'Opened as the app – one tap from the home screen', 'ok'] : ['📲', 'App', 'Not installed yet – install it for one-tap opening, even without signal', '']);
+    if (window.__pwa) rows.push(instApp() ? ['📲', 'App', 'Opened as the app – one tap from the home screen', 'ok'] : ['📲', 'App', 'Not installed yet – tap 📲 Install the staff app at the top', '']);
     if (M.queue.length) rows.push(['📨', 'Saved on this phone', M.queue.length + ' check-in(s) will be sent after you sign in', 'warn']);
     return rows.map(function (r) {
       return '<div class="wl-row"><span class="i" aria-hidden="true">' + r[0] + '</span><div><b>' + esc(r[1]) + '</b><span>' + esc(r[2]) + '</span></div>' +
@@ -3377,7 +3438,7 @@ window.__startApp = function () {
     var hero = '<section class="wl-hero" aria-label="Welcome"><div class="wl-hi">' +
       (i.logo ? '<img class="wl-logo" src="' + safeUrl(i.logo) + '" alt="" referrerpolicy="no-referrer" onerror="this.remove()">' : '') +
       '<div class="wl-hello"><small>' + esc(i.eventName || 'Fun Run') + '</small><h1>' + hi + '</h1>' +
-      '<p>Fun Run staff &amp; marshal check-in' + (where ? ' · ' + where : '') + '</p></div>' +
+      '<p>Fun Run staff &amp; marshal check-in' + (where ? ' · ' + where : '') + '</p>' + instBtn('btn wl-inst') + '</div>' +
       '<div class="wl-now"><small>Time now</small><span id="rclk-now"></span></div></div>' +
       '<div class="wl-clocks" aria-label="Race clocks">' + DATA.funrun.categories.map(function (c) {
         var k = catKey(c);
@@ -3390,7 +3451,7 @@ window.__startApp = function () {
       chosen ? wlSign(chosen) : '<div class="wl-pickh"><h2>Pick your station</h2><p class="muted">Tap the station the organizer assigned to you.</p></div>' + wlStations(stations) +
         (M.error ? '<div class="m-err" role="status">' + esc(M.error) + '</div>' : '');
     return '<section class="m-wrap wl">' + hero + steps + '<div class="wl-main"><div class="wl-left">' + left + '</div>' +
-      '<aside class="wl-ready" id="wl-readyc"><h2>✅ Is this phone ready?</h2><div id="wl-ready">' + wlReadyRows() + '</div>' + instBtn('btn wl-inst') + '</aside></div>' +
+      '<aside class="wl-ready" id="wl-readyc"><h2>✅ Is this phone ready?</h2><div id="wl-ready">' + wlReadyRows() + '</div></aside></div>' +
       (hasGas() ? '' : '<div class="m-err">Open this page from the event website link to use it.</div>') +
       '</section>';
   }
@@ -5210,6 +5271,7 @@ window.__startApp = function () {
     else { state.page = 'funrun'; state.bibQuery = INITIAL_BIB; state.scrollToBib = true; state.scanBib = INITIAL_BIB; state.scanCheck = INITIAL_CHECK; }
   }
   render();
+  if (/[?&]install\b/.test(location.search) && instCan()) setTimeout(function () { if (!INST.done) instSheet(); }, 600);   // the link shared with marshals
   mPump();
 };
 </script>
