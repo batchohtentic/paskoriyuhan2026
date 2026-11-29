@@ -13,7 +13,7 @@
 <script>
   // ===== CONNECTION TO YOUR GOOGLE SHEET =====================================
   // Your Apps Script web app link (Deploy → Manage deployments → Web app URL, ends in /exec):
-  var API_URL = 'https://script.google.com/macros/s/AKfycbz8GSjhvJyZFcyS7e0hP-FxXmg18wt68jCse0OfXsILqedDAxHLWZY0rKAC7kmoLpyRkQ/exec';
+  var API_URL = 'https://script.google.com/macros/s/AKfycbxEp5F-kZdh94qHTgMBtJGSP9qOMXw1LvAB1b84e3iOYyXGxslRM2mVCy5z8gOylkh2Vg/exec';
   // ===========================================================================
 </script>
 <script>
