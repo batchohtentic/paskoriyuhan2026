@@ -16,6 +16,23 @@
   var API_URL = 'https://script.google.com/macros/s/AKfycbz8GSjhvJyZFcyS7e0hP-FxXmg18wt68jCse0OfXsILqedDAxHLWZY0rKAC7kmoLpyRkQ/exec';
   // ===========================================================================
 </script>
+<script>
+  // Installable app: home-screen icon, opens full screen and even without signal (files: manifest*.webmanifest, sw.js, icons/)
+  (function () {
+    var p = location.pathname, staff = /(^|\/)staff(\.html|\/(index\.html)?)?$/i.test(p);
+    var base = /\/staff\/(index\.html)?$/i.test(p) ? '../' : '';
+    window.__pwa = { staff: staff, base: base };
+    var h = document.head;
+    var link = function (rel, href) { var l = document.createElement('link'); l.rel = rel; l.href = base + href; h.appendChild(l); };
+    var meta = function (n, c) { var m = document.createElement('meta'); m.name = n; m.content = c; h.appendChild(m); };
+    link('manifest', staff ? 'manifest-staff.webmanifest' : 'manifest.webmanifest');
+    link('apple-touch-icon', staff ? 'icons/apple-touch-icon-staff.png' : 'icons/apple-touch-icon.png');
+    meta('apple-mobile-web-app-title', staff ? 'Race Staff' : 'Paskoriyuhan');
+    meta('apple-mobile-web-app-capable', 'yes');
+    meta('mobile-web-app-capable', 'yes');
+    meta('apple-mobile-web-app-status-bar-style', 'black');
+  })();
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -735,6 +752,23 @@
   .rcs-cat { padding: 2px 10px; border-radius: 8px; font-size: 13px; font-weight: 800; color: #fff; }
   .rcs-dig { font-size: 46px; line-height: 1; }
   .rcs-item small { font-size: 12px; color: rgba(255, 255, 255, .65); }
+  .fb-out { display: flex; align-items: center; gap: 16px; padding: 18px 20px; border-radius: 18px; text-decoration: none; color: #fff;
+    background: linear-gradient(135deg, #1b4fd8, #0a2f8f); box-shadow: var(--shadow); }
+  .fb-out .fb-play { flex: none; display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: #fff; color: #1b4fd8; font-size: 24px; }
+  .fb-out b { display: block; font-size: 18px; }
+  .fb-out small { font-size: 13.5px; color: rgba(255, 255, 255, .85); }
+  /* ---------- 📲 install as an app ---------- */
+  .hero-inst { margin-top: 14px; }
+  .inst-sheet { position: fixed; inset: 0; z-index: 80; display: grid; place-items: end center; padding: 16px; background: rgba(20, 8, 8, .55); }
+  @media (min-width: 600px) { .inst-sheet { place-items: center; } }
+  .inst-box { position: relative; display: grid; justify-items: center; gap: 10px; width: min(440px, 100%); padding: 24px 20px 18px; border-radius: 22px;
+    background: #fff; color: var(--ink); text-align: center; box-shadow: 0 10px 40px rgba(0, 0, 0, .3); }
+  .inst-box img { border-radius: 18px; }
+  .inst-box h2 { margin: 0; font-size: 20px; }
+  .inst-box p { margin: 0; font-size: 14.5px; color: var(--ink2); }
+  .inst-box ol { justify-self: stretch; display: grid; gap: 6px; margin: 4px 0 6px; padding-left: 22px; text-align: left; font-size: 15px; }
+  .inst-x { position: absolute; top: 8px; right: 10px; padding: 6px; border: 0; background: none; font-size: 20px; color: var(--muted); cursor: pointer; }
+  .wl-inst { justify-self: start; margin-top: 10px; }
   /* ---------- 👋 staff welcome dashboard (sign-in screen) ---------- */
   .m-wrap.wl { max-width: 1000px; gap: 16px; }
   .wl-hero { display: grid; gap: 16px; padding: 20px; border-radius: 22px; color: #fff; box-shadow: var(--shadow);
@@ -1194,6 +1228,7 @@ window.__startApp = function () {
     $('#foot').innerHTML = '<div class="wrap">' + (i.logo ? '<img class="foot-logo" src="' + safeUrl(i.logo) + '" alt="" referrerpolicy="no-referrer" onerror="this.remove()">' : '') + '<b>' + esc(i.eventName) + '</b>' +
       (i.footer ? '<div>' + esc(i.footer) + '</div>' : '') +
       (bits.length ? '<div class="row">' + bits.join('') + '</div>' : '') +
+      (instCan() ? '<div class="row">' + instBtn('btn sm') + '</div>' : '') +
       '<div class="fine">Updated ' + esc(DATA.generatedAt) + ' · new posts appear on this page automatically within seconds.</div></div>';
   }
 
@@ -1305,7 +1340,7 @@ window.__startApp = function () {
     var hero = '<section class="hero' + (logo ? ' has-logo' : '') + '">' + logo + '<div class="eyebrow">' + esc(i.organizer || 'Official event updates') + '</div><h1>' + title + '</h1>' +
       (i.tagline ? '<p>' + esc(i.tagline) + '</p>' : '') +
       (chips.length ? '<div class="meta">' + chips.map(function (c) { return '<span>' + c + '</span>'; }).join('') + '</div>' : '') +
-      (i.countdownMs ? '<div class="countdown" id="countdown"></div>' : '') + '</section>';
+      (i.countdownMs ? '<div class="countdown" id="countdown"></div>' : '') + (instCan() ? '<div class="hero-inst">' + instBtn('btn') + '</div>' : '') + '</section>';
 
     var live = liveNow();
     var liveSec = live.length ? '<section class="sec"><h2><span class="badge live">Live</span> Happening now</h2><div class="live-strip">' +
@@ -2123,13 +2158,18 @@ window.__startApp = function () {
   function fbLiveSection() {
     var u = DATA.info.fbLive;
     if (!u) return '';
+    if (DATA.info.fbEmbed === false) {             // a share link, Page or post: Facebook's player would only say "Video unavailable"
+      return '<section class="sec" id="fb-live" data-src="' + esc(u) + '"><h2>🔴 Live video <small>on Facebook</small></h2>' +
+        '<a class="fb-out" href="' + safeUrl(u) + '" target="_blank" rel="noopener"><span class="fb-play" aria-hidden="true">▶</span>' +
+        '<span><b>Watch the live video on Facebook</b><small>Opens the Facebook app or a new tab ↗</small></span></a></section>';
+    }
     var app = $('#app'), w = Math.max(320, Math.min(1068, Math.round((app && app.clientWidth ? app.clientWidth : window.innerWidth) - 32)));
     var src = 'https://www.facebook.com/plugins/video.php?href=' + encodeURIComponent(u) + '&show_text=false&width=' + w + '&height=' + Math.round(w * 9 / 16) + '&t=0';
     return '<section class="sec" id="fb-live" data-src="' + esc(u) + '"><h2>🔴 Live video <small>on Facebook</small></h2>' +
       '<div class="fb-frame"><iframe src="' + esc(src) + '" title="Fun Run live video on Facebook" scrolling="no" allowfullscreen ' +
       'allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share"></iframe></div>' +
       '<div class="hint"><a class="btn ghost" href="' + safeUrl(u) + '" target="_blank" rel="noopener">▶ Watch on Facebook ↗</a> ' +
-      'No picture? The live video may not have started yet. Tap the button to open it in Facebook.</div></section>';
+      'Black screen or “Video unavailable”? The live may not have started yet – tap the button to watch it in Facebook.</div></section>';
   }
   function swapAroundVideo(app, keep, html) {          // new page content around the playing video, which stays where it is
     var t = document.createElement('template');
@@ -3192,6 +3232,47 @@ window.__startApp = function () {
       '</section>';
   }
 
+  // ---------------- 📲 INSTALL AS AN APP (home-screen icon; only on the GitHub website) ----------------
+  // Android/computer Chrome: the browser's own install window. iPhone (and others): short steps to add it to the home screen.
+  var INST = { ev: null, done: false };
+  window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); INST.ev = e; });
+  window.addEventListener('appinstalled', function () { INST.ev = null; INST.done = true; instUi(); });
+  function instApp() {                             // opened from the home-screen icon
+    try { return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true; } catch (err) { return false; }
+  }
+  function instCan() { return !!window.__pwa && !instApp() && !INST.done; }
+  function instBtn(cls) {
+    return instCan() ? '<button type="button" class="' + cls + '" data-install>📲 ' + (window.__pwa.staff ? 'Install the staff app' : 'Install the app') + '</button>' : '';
+  }
+  function instUi() { if (!instCan()) document.querySelectorAll('[data-install]').forEach(function (b) { b.remove(); }); }
+  function instGo() {
+    if (INST.ev) {
+      var ev = INST.ev;
+      try { ev.prompt(); } catch (err) { instSheet(); return; }
+      Promise.resolve(ev.userChoice).then(function (c) { if (c && c.outcome === 'accepted') { INST.done = true; INST.ev = null; instUi(); } });
+      return;
+    }
+    instSheet();
+  }
+  function instSheet() {
+    var staff = window.__pwa && window.__pwa.staff, ua = navigator.userAgent;
+    var ios = /iphone|ipad|ipod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    var steps = ios ? ['Open this page in <b>Safari</b>.', 'Tap the <b>Share</b> button (the square with an arrow pointing up).', 'Tap <b>Add to Home Screen</b>, then <b>Add</b>.']
+      : /android/i.test(ua) ? ['Open this page in <b>Chrome</b>.', 'Tap the <b>⋮</b> menu at the top right.', 'Tap <b>Add to Home screen</b> or <b>Install app</b>, then <b>Install</b>.']
+      : ['Open this page in <b>Chrome</b> or <b>Edge</b>.', 'Click the <b>install</b> icon at the right end of the address bar, or open the <b>⋮</b> menu and choose the install option.'];
+    var el = document.createElement('div');
+    el.className = 'inst-sheet'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'inst-h');
+    el.innerHTML = '<div class="inst-box"><button type="button" class="inst-x" data-inst-close aria-label="Close">✕</button>' +
+      '<img src="' + (window.__pwa ? window.__pwa.base : '') + 'icons/' + (staff ? 'staff-192.png' : 'icon-192.png') + '" alt="" width="72" height="72">' +
+      '<h2 id="inst-h">Install “' + (staff ? 'Race Staff' : 'Paskoriyuhan') + '”</h2>' +
+      '<p>An icon on your home screen: it opens full screen like an app, and still opens when there is no signal.</p>' +
+      '<ol>' + steps.map(function (s) { return '<li>' + s + '</li>'; }).join('') + '</ol>' +
+      '<button type="button" class="btn" data-inst-close>OK</button></div>';
+    document.body.appendChild(el);
+    el.addEventListener('click', function (e) { if (e.target === el || e.target.closest('[data-inst-close]')) el.remove(); });
+    var ok = el.querySelector('.btn'); if (ok) ok.focus();
+  }
+
   // ---------------- 👋 STAFF WELCOME DASHBOARD (the sign-in screen of staff.html and ?page=marshal) ----------------
   // Step 1: a welcome header with the live race clocks, then the stations grouped by job. Step 2: the chosen station
   // with name + PIN. Beside it, a live "is this phone ready?" check. Nothing private is shown before sign-in.
@@ -3266,6 +3347,7 @@ window.__startApp = function () {
     perm('camera', '📷', 'Camera', 'Allowed – ready to scan bib QR codes', 'The phone asks the first time you scan – tap Allow');
     perm('microphone', '🎤', 'Microphone', 'Allowed – walkie-talkie ready', 'The phone asks the first time you hold 🎤 – tap Allow');
     rows.push(['🔊', 'Sound', 'Turn the volume up – Race HQ messages beep, voice messages play by themselves', '']);
+    if (window.__pwa) rows.push(instApp() ? ['📲', 'App', 'Opened as the app – one tap from the home screen', 'ok'] : ['📲', 'App', 'Not installed yet – install it for one-tap opening, even without signal', '']);
     if (M.queue.length) rows.push(['📨', 'Saved on this phone', M.queue.length + ' check-in(s) will be sent after you sign in', 'warn']);
     return rows.map(function (r) {
       return '<div class="wl-row"><span class="i" aria-hidden="true">' + r[0] + '</span><div><b>' + esc(r[1]) + '</b><span>' + esc(r[2]) + '</span></div>' +
@@ -3308,7 +3390,7 @@ window.__startApp = function () {
       chosen ? wlSign(chosen) : '<div class="wl-pickh"><h2>Pick your station</h2><p class="muted">Tap the station the organizer assigned to you.</p></div>' + wlStations(stations) +
         (M.error ? '<div class="m-err" role="status">' + esc(M.error) + '</div>' : '');
     return '<section class="m-wrap wl">' + hero + steps + '<div class="wl-main"><div class="wl-left">' + left + '</div>' +
-      '<aside class="wl-ready" id="wl-readyc"><h2>✅ Is this phone ready?</h2><div id="wl-ready">' + wlReadyRows() + '</div></aside></div>' +
+      '<aside class="wl-ready" id="wl-readyc"><h2>✅ Is this phone ready?</h2><div id="wl-ready">' + wlReadyRows() + '</div>' + instBtn('btn wl-inst') + '</aside></div>' +
       (hasGas() ? '' : '<div class="m-err">Open this page from the event website link to use it.</div>') +
       '</section>';
   }
@@ -4964,6 +5046,7 @@ window.__startApp = function () {
       var f = M.staff ? $('#m-pin') : $('#m-staff'); if (f) { try { f.focus({ preventScroll: true }); } catch (err) { f.focus(); } }
       return;
     }
+    if (e.target.closest('[data-install]')) { instGo(); return; }
     if (e.target.closest('[data-wl-ready]')) { var rc = $('#wl-readyc'); if (rc) rc.scrollIntoView({ block: 'start', behavior: 'smooth' }); return; }
     if (e.target.closest('[data-wl-back]')) { M.pick = ''; M.changing = true; M.error = ''; render(); window.scrollTo(0, 0); return; }
     t = e.target.closest('[data-wl-eye]');
@@ -5285,6 +5368,12 @@ window.__startApp = function () {
       }
     })();
   }
+  // the installable app: keeps a copy of this page so it opens even without signal (newest page first when online)
+  try {
+    if ('serviceWorker' in navigator && (location.protocol === 'https:' || /^(localhost|127\.0\.0\.1)$/.test(location.hostname))) {
+      window.addEventListener('load', function () { navigator.serviceWorker.register((window.__pwa ? window.__pwa.base : '') + 'sw.js').catch(function () {}); });
+    }
+  } catch (e) {}
 })();
 </script>
 </body>
