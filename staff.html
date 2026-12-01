@@ -944,6 +944,16 @@
   .mc-pick { display: grid; gap: 6px; }
   .mc-pick[hidden] { display: none; }
   .mc-pick .btn { justify-self: start; }
+  .mc-phones-h { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 6px; padding-top: 10px; border-top: 1px solid var(--line2); }
+  .mc-tip { margin: 0; font-size: 13px; }
+  .mc-ph:empty { display: none; }
+  .mc-ph { display: flex; align-items: center; gap: 12px; padding: 10px; border-radius: 12px; background: var(--line2); }
+  .mc-qr { flex: none; width: 112px; height: 112px; border-radius: 8px; background: #fff; }
+  .mc-qr img { display: block; width: 112px; height: 112px; image-rendering: pixelated; }
+  .mc-ph-tx { min-width: 0; display: grid; gap: 4px; }
+  .mc-ph-tx code { font-size: 12px; overflow-wrap: anywhere; color: var(--ink2); }
+  .mc-ph-tx .btn { justify-self: start; }
+  .mc-bad { color: var(--red); font-weight: 700; }
   .mc-setup { min-height: 100vh; display: grid; place-items: center; padding: 24px 16px; background: var(--bg); color: var(--ink); overflow: auto; }
   .mc-form-card { width: min(520px, 100%); display: grid; gap: 12px; padding: 22px; border-radius: 20px; background: #fff; border: 1.5px solid var(--line); box-shadow: var(--shadow); }
   .mc-form-card h1 { margin: 0; font-size: 24px; }
@@ -3164,20 +3174,25 @@ window.__startApp = function () {
   }
   function mcSetup() {                             // no cameras in the link yet: a small form that builds it
     var cats = DATA.funrun.categories;
+    var saved = mcSaved();
     var field = function (key, label) {
-      return '<label for="mc-' + key + '">' + label + '</label><input id="mc-' + key + '" class="search plain" type="text" autocomplete="off" spellcheck="false" placeholder="stream ID, e.g. ohtentic-' + key + '">';
+      return '<label for="mc-' + key + '">' + label + '</label><input id="mc-' + key + '" class="search plain" type="text" autocomplete="off" spellcheck="false" placeholder="camera name, e.g. ohtentic-' + key + '-4821" value="' + esc(saved[key] || '') + '">' +
+        '<div class="mc-ph" id="mc-ph-' + key + '"></div>';
     };
     var finish = '<label>🏁 Finish line camera (big, wide)</label><div class="mc-src">' +
       '<label><input type="radio" name="mc-fsrc" value="local" checked> 💻 Camera plugged into this laptop</label>' +
       '<label><input type="radio" name="mc-fsrc" value="phone"> 📱 A phone (VDO.Ninja stream ID)</label></div>' +
       '<div id="mc-pick-local" class="mc-pick"><select id="mc-cam" class="search plain"><option value="">This laptop\'s camera (default)</option></select>' +
       '<button type="button" class="btn ghost sm" data-mc-find>🔍 Find cameras</button><small class="muted" id="mc-cam-msg">Plug in the webcam or capture card first, then tap Find cameras.</small></div>' +
-      '<div id="mc-pick-phone" class="mc-pick" hidden><input id="mc-finish" class="search plain" type="text" autocomplete="off" spellcheck="false" placeholder="stream ID, e.g. ohtentic-finish"></div>';
+      '<div id="mc-pick-phone" class="mc-pick" hidden><input id="mc-finish" class="search plain" type="text" autocomplete="off" spellcheck="false" placeholder="camera name, e.g. ohtentic-finish-4821" value="' + esc(saved.finish || '') + '">' +
+      '<div class="mc-ph" id="mc-ph-finish"></div></div>';
     return '<div class="mc-setup"><div class="mc-form-card"><h1>🎥 Camera collage</h1>' +
       '<p class="muted">The finish line big and wide, the ' + cats.join(', ') + ' cameras small beside it, with the live race clocks. ' +
-      'Type the VDO.Ninja stream ID of each camera phone (the word after <b>push=</b> in that phone\'s link).</p>' +
+      'Choose the finish-line camera, give each camera phone a private name, and let each phone scan its QR code.</p>' +
       '<form id="mc-form" class="m-form" autocomplete="off">' + finish +
-      cats.map(function (c) { return field(catKey(c), c + ' camera'); }).join('') +
+      '<div class="mc-phones-h"><b>📱 Camera phones</b><button type="button" class="btn ghost sm" data-mc-names>🎲 Make camera names</button></div>' +
+      '<p class="muted mc-tip">Each phone scans its QR code below (or opens the link sent by Messenger), allows the camera, picks the back camera and taps Start. Its tile then shows that camera.</p>' +
+      cats.map(function (c) { return field(catKey(c), c + ' camera phone'); }).join('') +
       '<label for="mc-sound">Sound</label><select id="mc-sound" class="search plain"><option value="finish">Finish line sound only</option><option value="none">No sound</option></select>' +
       '<button class="m-go" type="submit">Open the camera collage</button></form>' +
       '<p class="muted" style="font-size:13px">Keep this link private: anyone with it can watch the raw cameras. Bookmark it for race day.</p></div></div>';
@@ -3297,11 +3312,74 @@ window.__startApp = function () {
       again();
     });
   }
+  // Camera phones: a private name each (the VDO.Ninja stream ID), the phone's link and its QR code, remembered on this laptop.
+  var MC_KEY = 'paskoriyuhan-multicam';
+  function mcSaved() { try { return JSON.parse(localStorage.getItem(MC_KEY) || '{}') || {}; } catch (err) { return {}; } }
+  function mcPhoneKeys() {
+    var r = document.querySelector('[name="mc-fsrc"]:checked');
+    return DATA.funrun.categories.map(catKey).concat(r && r.value === 'phone' ? ['finish'] : []);
+  }
+  function mcPushLink(name) { return 'https://vdo.ninja/?push=' + encodeURIComponent(name) + '&mvb=1500'; }
+  function mcPhones() {                            // the link and QR code under each camera name
+    var keep = {};
+    ['finish'].concat(DATA.funrun.categories.map(catKey)).forEach(function (k) {
+      var inp = $('#mc-' + k), box = $('#mc-ph-' + k);
+      if (!inp || !box) return;
+      var name = String(inp.value || '').trim();
+      keep[k] = name;
+      var ok = /^[\w-]{3,80}$/.test(name);
+      var sig = ok ? name : '';
+      if (box.getAttribute('data-for') === sig) return;
+      box.setAttribute('data-for', sig);
+      if (!ok) { box.innerHTML = name ? '<small class="mc-bad">Use only letters, numbers and dashes (at least 3).</small>' : ''; return; }
+      var link = mcPushLink(name), cat = k === 'finish' ? 'FINISH' : k.toUpperCase();
+      box.innerHTML = '<div class="mc-qr" data-mcqr="' + esc(link) + '"></div><div class="mc-ph-tx"><b>Scan with the ' + esc(cat) + ' phone</b>' +
+        '<code>' + esc(link) + '</code><button type="button" class="btn ghost sm" data-mc-copy="' + esc(link) + '">📋 Copy link</button></div>';
+    });
+    try { localStorage.setItem(MC_KEY, JSON.stringify(keep)); } catch (err) {}
+    mcQrs();
+  }
+  function mcQrs() {
+    var els = document.querySelectorAll('.mc-qr[data-mcqr]');
+    if (!els.length) return;
+    if (!window.qrcode) {                          // the same QR code maker as the bib QR codes, loaded once
+      if (!MC.qrLoad) {
+        MC.qrLoad = true;
+        var sc = document.createElement('script');
+        sc.src = QR_LIB; sc.onload = mcQrs; sc.onerror = function () { MC.qrLoad = false; };
+        document.head.appendChild(sc);
+      }
+      return;
+    }
+    els.forEach(function (el) {
+      if (el.getAttribute('data-drawn') === el.getAttribute('data-mcqr')) return;
+      var q = window.qrcode(0, 'M');
+      q.addData(el.getAttribute('data-mcqr'));
+      q.make();
+      el.innerHTML = '<img alt="QR code of the camera link" src="' + q.createDataURL(4, 8) + '">';
+      el.setAttribute('data-drawn', el.getAttribute('data-mcqr'));
+    });
+  }
+  function mcNames() {                             // 🎲 private camera names for the empty fields
+    var tag = Math.random().toString(36).slice(2, 6);
+    mcPhoneKeys().forEach(function (k) {
+      var inp = $('#mc-' + k);
+      if (inp && !String(inp.value || '').trim()) inp.value = 'ohtentic-' + k + '-' + tag;
+    });
+    mcPhones();
+  }
+  function mcCopy(btn) {
+    var link = btn.getAttribute('data-mc-copy'), done = function (ok) { btn.textContent = ok ? '✓ Copied – paste it in Messenger' : '📋 Copy link'; };
+    try { navigator.clipboard.writeText(link).then(function () { done(true); }, function () { done(false); }); } catch (err) { done(false); }
+  }
+  document.addEventListener('input', function (e) { if (e.target && e.target.closest && e.target.closest('#mc-form')) mcPhones(); });
+
   function mcSrcUi() {                             // setup form: laptop camera or phone for the finish line
     var r = document.querySelector('[name="mc-fsrc"]:checked'), local = !r || r.value === 'local';
     var a = $('#mc-pick-local'), b = $('#mc-pick-phone');
     if (a) a.hidden = !local;
     if (b) b.hidden = local;
+    mcPhones();
   }
   function mcFind() {                              // list the cameras plugged into this laptop (asks for the camera once)
     var msg = $('#mc-cam-msg'), sel = $('#mc-cam');
@@ -5374,6 +5452,7 @@ window.__startApp = function () {
     if (state.page === 'winners') refreshRace();
     if (state.page === 'clock' || state.page === 'multicam') { keepAwake(); refreshRace(); clockTick(); }
     if (state.page === 'multicam' && $('#mc')) mcStart();
+    if (state.page === 'multicam' && $('#mc-form')) mcPhones();
     if (state.page === 'funrun') clockTick();
     if (state.page === 'live' || state.page === 'funrun') refreshRace();   // check for new check-ins right away
     if (state.page === 'funrun' && state.scrollToBib && $('#bib-sec')) { state.scrollToBib = false; ($('#bibq') || $('#bib-sec')).scrollIntoView({ block: 'center' }); }
@@ -5483,6 +5562,9 @@ window.__startApp = function () {
     }
     if (e.target.closest('[data-install]')) { instGo(); return; }
     if (e.target.closest('[data-mc-find]')) { mcFind(); return; }
+    if (e.target.closest('[data-mc-names]')) { mcNames(); return; }
+    t = e.target.closest('[data-mc-copy]');
+    if (t) { mcCopy(t); return; }
     if (e.target.name === 'mc-fsrc') { mcSrcUi(); return; }
     if (e.target.closest('[data-wl-ready]')) { var rc = $('#wl-readyc'); if (rc) rc.scrollIntoView({ block: 'start', behavior: 'smooth' }); return; }
     if (e.target.closest('[data-wl-back]')) { M.pick = ''; M.changing = true; M.error = ''; render(); window.scrollTo(0, 0); return; }
