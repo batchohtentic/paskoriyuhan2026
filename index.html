@@ -907,6 +907,36 @@
   .mc-now { text-align: right; }
   .mc-now small { display: block; font-size: calc(var(--u) * 18); font-weight: 700; text-transform: uppercase; color: #ffe9a8; }
   .mc-now span { font-size: calc(var(--u) * 34); font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .mc-band { grid-template-rows: minmax(0, 1fr) calc(var(--u) * 58); row-gap: 0; padding-bottom: 0; }
+  .mc-band > .mc-ev, .mc-band > .mc-clk, .mc-band > .mc-now { grid-row: 1; }
+  .mc .mc-dig { font-size: calc(var(--u) * 56); }
+  .mc-tick.ov-tick { position: relative; left: auto; right: auto; bottom: auto; grid-column: 1 / -1; grid-row: 2; height: 100%;
+    margin: 0 calc(var(--u) * -40); border-radius: 0; box-shadow: none; background: rgba(0, 0, 0, .55); }
+  .mc .ov-tick-lbl { padding: 0 calc(var(--u) * 22); font-size: calc(var(--u) * 20); border-right-width: calc(var(--u) * 5); }
+  .mc .ov-ti { gap: calc(var(--u) * 10); font-size: calc(var(--u) * 26); }
+  .mc .ov-ti::after { margin: 0 calc(var(--u) * 24); font-size: calc(var(--u) * 14); }
+  .mc .ov-tag { padding: calc(var(--u) * 2) calc(var(--u) * 10); border-radius: calc(var(--u) * 8); font-size: calc(var(--u) * 18); }
+  .mc-stat { position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; display: grid; gap: calc(var(--u) * 4); padding: calc(var(--u) * 28) calc(var(--u) * 14) calc(var(--u) * 10);
+    background: linear-gradient(transparent, rgba(0, 0, 0, .82) 38%); font-size: calc(var(--u) * 19); line-height: 1.25; pointer-events: none; }
+  .mc-l1 { display: flex; flex-wrap: wrap; gap: calc(var(--u) * 4) calc(var(--u) * 16); }
+  .mc-l1 b { font-size: calc(var(--u) * 23); }
+  .mc-first { color: #ffe9a8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mc-fb { display: none; }
+  .mc-stat.flash { animation: mcFlash 1s ease-in-out 4; }
+  @keyframes mcFlash { 50% { background: linear-gradient(transparent, rgba(242, 183, 5, .85) 38%); } }
+  .mc .mc-pop { right: calc(var(--u) * 24); bottom: calc(var(--u) * 24); width: calc(var(--u) * 800); z-index: 3; transform: translateX(calc(var(--u) * 80)); }
+  .mc .mc-pop.show { transform: none; }
+  .mc .ov-pc { border-radius: calc(var(--u) * 19); border-width: calc(var(--u) * 4); }
+  .mc .ov-pc-flag { min-width: calc(var(--u) * 163); padding: calc(var(--u) * 15) calc(var(--u) * 19); }
+  .mc .ov-pc-flag span { font-size: calc(var(--u) * 19); }
+  .mc .ov-pc-flag b { font-size: calc(var(--u) * 38); }
+  .mc .ov-pc-main { padding: calc(var(--u) * 15) calc(var(--u) * 21); }
+  .mc .ov-pc-name { font-size: calc(var(--u) * 42); }
+  .mc .ov-pc-main span { font-size: calc(var(--u) * 23); }
+  .mc .ov-pc-time { padding: calc(var(--u) * 15) calc(var(--u) * 23); }
+  .mc .ov-pc-time small { font-size: calc(var(--u) * 17); }
+  .mc .ov-pc-time b { font-size: calc(var(--u) * 46); }
+  @media (prefers-reduced-motion: reduce) { .mc-stat.flash { animation: none; } }
   .mc-setup { min-height: 100vh; display: grid; place-items: center; padding: 24px 16px; background: var(--bg); color: var(--ink); overflow: auto; }
   .mc-form-card { width: min(520px, 100%); display: grid; gap: 12px; padding: 22px; border-radius: 20px; background: #fff; border: 1.5px solid var(--line); box-shadow: var(--shadow); }
   .mc-form-card h1 { margin: 0; font-size: 24px; }
@@ -2183,7 +2213,7 @@ window.__startApp = function () {
   }
   function ovFrame(t) {                                     // the moving line: never restarts, new items join at the end
     var tr = $('#ov-track'), win = $('#ov-win');
-    if (!tr || !win || state.page !== 'overlay') { OV.raf = 0; OV.last = 0; return; }
+    if (!tr || !win || (state.page !== 'overlay' && state.page !== 'multicam')) { OV.raf = 0; OV.last = 0; return; }
     var w = win.clientWidth, dt = OV.last ? Math.min(200, t - OV.last) : 0;
     OV.last = t;
     if (OV.x === null || !tr.firstElementChild) { OV.x = w; tr.innerHTML = ''; }
@@ -3141,10 +3171,12 @@ window.__startApp = function () {
     if (!any) return mcSetup();
     var sound = String(q.sound || 'finish').toLowerCase();
     return '<div class="mc" id="mc"><div class="mc-stage">' +
-      '<div class="mc-main">' + mcCam('finish', MC_BRAND + ' FINISH', q, sound === 'finish') + '<span class="mc-tag mc-live"><i></i>' + MC_BRAND + ' FINISH</span></div>' +
+      '<div class="mc-main">' + mcCam('finish', MC_BRAND + ' FINISH', q, sound === 'finish') + '<span class="mc-tag mc-live"><i></i>' + MC_BRAND + ' FINISH</span>' +
+      '<div class="ov-pop mc-pop" id="ov-pop" aria-live="polite"></div></div>' +
       '<div class="mc-side">' + cats.map(function (c) {
         var k = catKey(c);
-        return '<div class="mc-tile c-' + k + '">' + mcCam(k, MC_BRAND + ' ' + c, q, sound === k) + '<span class="mc-tag bg-' + k + '">' + esc(MC_BRAND + ' ' + c) + '</span></div>';
+        return '<div class="mc-tile c-' + k + '">' + mcCam(k, MC_BRAND + ' ' + c, q, sound === k) + '<span class="mc-tag bg-' + k + '">' + esc(MC_BRAND + ' ' + c) + '</span>' +
+          '<div class="mc-stat" id="mc-st-' + k + '">' + mcStatHtml(c) + '</div></div>';
       }).join('') + '</div>' +
       '<div class="mc-band"><div class="mc-ev">' + (i.logo ? '<img src="' + safeUrl(i.logo) + '" alt="" referrerpolicy="no-referrer" onerror="this.remove()">' : '') +
       '<div><small>' + esc(i.eventName) + '</small><b>Fun Run · LIVE</b></div></div>' +
@@ -3152,8 +3184,52 @@ window.__startApp = function () {
         var k = catKey(c);
         return '<div class="mc-clk"><span class="mc-cat bg-' + k + '">' + esc(c) + '</span><span class="mc-dig" data-rclock="' + esc(c) + '"></span><small data-rclockst="' + esc(c) + '" data-short></small></div>';
       }).join('') +
-      '<div class="mc-now"><small>Time</small><span id="rclk-now"></span></div></div>' +
+      '<div class="mc-now"><small>Time</small><span id="rclk-now"></span></div>' +
+      '<div class="ov-tick mc-tick"><b class="ov-tick-lbl">Latest</b><div class="ov-tick-win" id="ov-win"><div class="ov-track" id="ov-track"></div></div></div></div>' +
       '</div></div>';
+  }
+  // Live race updates on the collage (the same data as the stream overlay): per category camera how many reached the
+  // turning point and finished, and the first runner at the turn; finisher pop-ups on the finish camera; the moving ticker.
+  var MC = { first: {} };
+  function mcStatHtml(c) {
+    var r = DATA.race, f = DATA.funrun, total = f.counts[c] || 0, gun = r && r.gun && r.gun[c], now = mNow();
+    if (!r || !r.passes) return '<div class="mc-l1"><span>🏃 ' + plural(total, 'runner') + '</span></div>';
+    var t = trackRows(c), cp = t.cps[0], fin = 0, turned = 0, first = null;
+    t.rows.forEach(function (x) {
+      if (x.fin) fin++;
+      if (x.last) turned++;
+      var p = cp && x.ps[cp.name];
+      if (p && (!first || p.t < first.p.t)) first = { x: x, p: p };
+    });
+    var isTurn = !!(cp && /turn/i.test(cp.name));
+    var l1 = !gun ? '<span>⏳ Waiting for the gun · ' + plural(total, 'runner') + '</span>'
+      : now < gun ? '<span>🔫 Gun at <b>' + esc(ovHm(gun)) + '</b> · ' + plural(total, 'runner') + '</span>'
+      : (cp ? '<span>↩️ <b>' + fmt(turned) + '</b> / ' + fmt(total) + ' ' + (isTurn ? 'at the turn' : 'passed') + '</span>' : '') +
+        '<span>🏁 <b>' + fmt(fin) + '</b> finished</span>';
+    var l2 = first ? '<div class="mc-first">🥇 First at the ' + (isTurn ? 'turn' : esc(cp.name)) + ': <b>' + esc(rn(first.x.r)) + '</b>' +
+      (first.p.split || first.p.clock ? ' · ' + esc(first.p.split || first.p.clock) : '') + '</div>' : '';
+    return '<div class="mc-l1">' + l1 + '</div>' + l2 + (first ? '<i class="mc-fb" data-first="' + esc(first.x.r.bib) + '"></i>' : '');
+  }
+  function mcUpdate() {                            // after every live update (about once a second): numbers, ticker, pop-ups
+    if (!$('#mc')) return;
+    DATA.funrun.categories.forEach(function (c) {
+      var el = $('#mc-st-' + catKey(c));
+      if (!el) return;
+      var h = mcStatHtml(c);
+      if (el._h !== h) {
+        el._h = h; el.innerHTML = h;
+        var fb = el.querySelector('.mc-fb'), bib = fb ? fb.getAttribute('data-first') : '';
+        if (bib && MC.first[c] !== undefined && MC.first[c] !== bib) { el.classList.remove('flash'); el.offsetWidth; el.classList.add('flash'); }   // the first runner just reached the turn
+        MC.first[c] = bib;
+      }
+    });
+    ovFeed();
+    clockTick();
+  }
+  function mcStart() {
+    mcUpdate();
+    if (!OV.raf && $('#ov-track')) OV.raf = requestAnimationFrame(ovFrame);
+    if (!CLK.at && !CLK.busy) clockCheck(3);       // the race clocks follow Google's time, not the laptop's clock
   }
   function mcOpen() {                              // the setup form → the collage link
     var p = new URLSearchParams();
@@ -3307,8 +3383,8 @@ window.__startApp = function () {
     return state.page === 'live' || state.page === 'overlay' || state.page === 'winners' || state.page === 'podium' || state.page === 'clock' || state.page === 'multicam' || ((state.page === 'funrun' || state.page === 'home') && !!(DATA.race && DATA.race.stations && DATA.race.stations.length));
   }
   function racePollEvery() {                    // how often the page asks "anything new?" (a tiny question)
-    if (state.page === 'live' || state.page === 'overlay') return 1000;   // big-screen race board & stream overlay: every second
-    if (state.page === 'kits' || state.page === 'clock' || state.page === 'multicam') return 2000;   // kit & payment board, race clock
+    if (state.page === 'live' || state.page === 'overlay' || state.page === 'multicam') return 1000;   // race board, stream overlay, camera collage: every second
+    if (state.page === 'kits' || state.page === 'clock') return 2000;   // kit & payment board, race clock
     if (wantRace() && raceActive()) return 2000; // race pages while the race is on
     if (state.page === 'funrun') return 3000;    // Fun Run page: new registrations
     return 5000;
@@ -3347,7 +3423,8 @@ window.__startApp = function () {
 
   function updateRaceViews() {
     if (state.page === 'overlay') { ovUpdate(); return; }
-    if (state.page === 'clock' || state.page === 'multicam') { clockTick(); return; }
+    if (state.page === 'multicam') { mcUpdate(); return; }
+    if (state.page === 'clock') { clockTick(); return; }
     if (state.page === 'podium') { podUpdate(); return; }
     if (state.page === 'winners') {
       var wy = window.scrollY;
@@ -5167,7 +5244,7 @@ window.__startApp = function () {
     var built = false;
     if (state.page === 'overlay' && $('#ov')) ovUpdate();      // the stream overlay updates in place: pop-ups and the moving line keep going
     else if (state.page === 'podium' && $('#awd')) podUpdate();
-    else if (state.page === 'multicam' && ($('#mc') || $('#mc-form'))) clockTick();   // the cameras keep playing (and typed IDs stay): only the clocks change   // the awarding screen keeps its place in the reveal
+    else if (state.page === 'multicam' && ($('#mc') || $('#mc-form'))) { if ($('#mc')) mcUpdate(); }   // the cameras keep playing (and typed IDs stay): only the numbers change   // the awarding screen keeps its place in the reveal
     else {
       built = true;
       var html = (VIEWS[state.page] || viewHome)();
@@ -5205,6 +5282,7 @@ window.__startApp = function () {
     if (state.page === 'podium') { keepAwake(); if (built) podStart(); }
     if (state.page === 'winners') refreshRace();
     if (state.page === 'clock' || state.page === 'multicam') { keepAwake(); refreshRace(); clockTick(); }
+    if (state.page === 'multicam' && $('#mc')) mcStart();
     if (state.page === 'funrun') clockTick();
     if (state.page === 'live' || state.page === 'funrun') refreshRace();   // check for new check-ins right away
     if (state.page === 'funrun' && state.scrollToBib && $('#bib-sec')) { state.scrollToBib = false; ($('#bibq') || $('#bib-sec')).scrollIntoView({ block: 'center' }); }
