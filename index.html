@@ -874,6 +874,43 @@
   .wl-row span { font-size: 12.5px; color: var(--muted); }
   .wl-row > i { width: 10px; height: 10px; margin-top: 6px; border-radius: 50%; background: #d3c9bd; }
   .wl-row > i.ok { background: var(--ok); } .wl-row > i.warn { background: #e0a100; } .wl-row > i.bad { background: var(--red); }
+  /* ---------- 🎥 camera collage (?page=multicam) ---------- */
+  .mc { position: fixed; inset: 0; z-index: 5; overflow: hidden; background: #000; color: #fff; }
+  .mc-stage { --u: calc(min(100vw, 177.7778vh) / 1920); position: absolute; left: 50%; top: 50%; width: min(100vw, 177.7778vh); height: min(56.25vw, 100vh);
+    transform: translate(-50%, -50%); display: grid; grid-template-columns: 3fr 1fr; grid-template-rows: 3fr 1fr; }
+  .mc-main { position: relative; grid-column: 1; grid-row: 1; background: #111; }
+  .mc-side { grid-column: 2; grid-row: 1; display: grid; grid-template-rows: repeat(3, 1fr); }
+  .mc-tile { --cc: #888; position: relative; background: #111; border-left: calc(var(--u) * 6) solid var(--cc); }
+  .mc-tile + .mc-tile { border-top: calc(var(--u) * 4) solid #000; }
+  .mc-tile.c-5km { --cc: var(--c5km); } .mc-tile.c-8km { --cc: var(--c8km); } .mc-tile.c-12km { --cc: var(--c12km); }
+  .mc-cam, .mc-cam iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #000; }
+  .mc-off { position: absolute; inset: 0; display: grid; place-content: center; gap: calc(var(--u) * 8); text-align: center; color: #9a8f8f;
+    background: repeating-linear-gradient(45deg, #151111 0 calc(var(--u) * 20), #1b1515 calc(var(--u) * 20) calc(var(--u) * 40)); }
+  .mc-off b { font-size: calc(var(--u) * 30); color: #ddd; }
+  .mc-off span { font-size: calc(var(--u) * 18); line-height: 1.4; }
+  .mc-tag { position: absolute; left: calc(var(--u) * 14); top: calc(var(--u) * 12); z-index: 2; padding: calc(var(--u) * 6) calc(var(--u) * 14);
+    border-radius: calc(var(--u) * 8); font-size: calc(var(--u) * 24); font-weight: 800; line-height: 1; color: #fff; box-shadow: 0 2px 8px rgba(0, 0, 0, .4); pointer-events: none; }
+  .mc-live { display: inline-flex; align-items: center; gap: calc(var(--u) * 10); background: var(--red); font-size: calc(var(--u) * 30); }
+  .mc-live i { width: calc(var(--u) * 14); height: calc(var(--u) * 14); border-radius: 50%; background: #fff; animation: mcBlink 1.4s ease-in-out infinite; }
+  @keyframes mcBlink { 50% { opacity: .25; } }
+  @media (prefers-reduced-motion: reduce) { .mc-live i { animation: none; } }
+  .mc-band { grid-column: 1 / 3; grid-row: 2; display: grid; grid-template-columns: auto repeat(3, minmax(0, 1fr)) auto; align-items: center;
+    gap: calc(var(--u) * 28); padding: 0 calc(var(--u) * 40); background: linear-gradient(180deg, #2a0609, #0b0606); border-top: calc(var(--u) * 6) solid var(--gold); }
+  .mc-ev { display: flex; align-items: center; gap: calc(var(--u) * 16); }
+  .mc-ev img { width: calc(var(--u) * 110); height: calc(var(--u) * 110); border-radius: 50%; background: #fff; object-fit: contain; padding: calc(var(--u) * 4); }
+  .mc-ev small { display: block; font-size: calc(var(--u) * 20); font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: #ffe9a8; }
+  .mc-ev b { font-size: calc(var(--u) * 40); }
+  .mc-clk { display: grid; justify-items: center; gap: calc(var(--u) * 8); min-width: 0; }
+  .mc-cat { padding: calc(var(--u) * 3) calc(var(--u) * 14); border-radius: calc(var(--u) * 8); font-size: calc(var(--u) * 22); font-weight: 800; color: #fff; }
+  .mc-dig { font-size: calc(var(--u) * 64); line-height: 1; }
+  .mc-clk small { font-size: calc(var(--u) * 18); color: rgba(255, 255, 255, .75); }
+  .mc-now { text-align: right; }
+  .mc-now small { display: block; font-size: calc(var(--u) * 18); font-weight: 700; text-transform: uppercase; color: #ffe9a8; }
+  .mc-now span { font-size: calc(var(--u) * 34); font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .mc-setup { min-height: 100vh; display: grid; place-items: center; padding: 24px 16px; background: var(--bg); color: var(--ink); overflow: auto; }
+  .mc-form-card { width: min(520px, 100%); display: grid; gap: 12px; padding: 22px; border-radius: 20px; background: #fff; border: 1.5px solid var(--line); box-shadow: var(--shadow); }
+  .mc-form-card h1 { margin: 0; font-size: 24px; }
+  .mc-form-card p { margin: 0; }
   /* big-screen board (?page=live) */
   body.board-mode .top, body.board-mode .updated, body.board-mode .foot { display: none; }
   body.board-mode .wrap { max-width: 1920px; }
@@ -1202,7 +1239,7 @@ window.__startApp = function () {
 
   // ---------------- helpers ----------------
   function $(s) { return document.querySelector(s); }
-  function isPage(p) { return p === 'marshal' || p === 'qrcodes' || p === 'live' || p === 'kits' || p === 'overlay' || p === 'winners' || p === 'podium' || p === 'myreg' || p === 'clock' || PAGES.some(function (x) { return x.id === p; }); }
+  function isPage(p) { return p === 'marshal' || p === 'qrcodes' || p === 'live' || p === 'kits' || p === 'overlay' || p === 'winners' || p === 'podium' || p === 'myreg' || p === 'clock' || p === 'multicam' || PAGES.some(function (x) { return x.id === p; }); }
   function pageInfo(id) { return PAGES.filter(function (x) { return x.id === id; })[0] || PAGES[0]; }
   function esc(s) {
     return String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, function (c) {
@@ -3057,6 +3094,79 @@ window.__startApp = function () {
     if (w.getAttribute('data-sig') !== sig) { w.setAttribute('data-sig', sig); w.innerHTML = raceClockStrip(); clockTick(); }
   }
 
+  // ---------------- 🎥 CAMERA COLLAGE (?page=multicam): the finish line big and wide, the 3 category cameras small ----------------
+  // For the big screen at the finish line (open it in Chrome, full screen) and for OBS (one Window Capture → one Facebook live).
+  // The cameras are phones sending to VDO.Ninja; this page shows them with their labels and the live race clocks:
+  //   ?page=multicam&finish=STREAMID&5km=STREAMID&8km=STREAMID&12km=STREAMID   (stream IDs or whole vdo.ninja view links)
+  // The stream IDs stay in this link only: they are never saved in the spreadsheet or shown on the public website.
+  // &sound=finish (default) plays the finish-line sound only; &sound=none = no sound; &sound=5km = that camera's sound.
+  var MC_BRAND = 'OHTENTIC';                       // caption on every camera tile: OHTENTIC FINISH, OHTENTIC 5KM, …
+  function mcQ() {
+    var q = {};
+    try { new URLSearchParams(location.search).forEach(function (v, k) { q[k.toLowerCase()] = v; }); } catch (err) {}
+    return q;
+  }
+  function mcSrc(v, sound) {                       // a stream ID or a vdo.ninja view link → a clean video-only view
+    v = String(v || '').trim();
+    var u = '';
+    if (/^https:\/\/(www\.)?vdo\.ninja\/\S*$/i.test(v)) u = v;
+    else if (/^[\w-]{1,80}$/.test(v)) u = 'https://vdo.ninja/?view=' + encodeURIComponent(v);
+    if (!u) return '';
+    if (!/[?&]cleanoutput\b/i.test(u)) u += (u.indexOf('?') === -1 ? '?' : '&') + 'cleanoutput';
+    if (!sound && !/[?&]noaudio\b/i.test(u)) u += '&noaudio';
+    return u;
+  }
+  function mcCam(key, label, q, sound) {
+    var src = mcSrc(q[key], sound);
+    return '<div class="mc-cam">' + (src ? '<iframe src="' + esc(src) + '" title="' + esc(label) + ' camera" allow="autoplay; fullscreen; picture-in-picture"></iframe>' :
+      '<div class="mc-off"><b>' + esc(label) + '</b><span>Camera not connected<br>add &amp;' + esc(key) + '=STREAMID to the link</span></div>') + '</div>';
+  }
+  function mcSetup() {                             // no cameras in the link yet: a small form that builds it
+    var cats = DATA.funrun.categories;
+    var field = function (key, label) {
+      return '<label for="mc-' + key + '">' + label + '</label><input id="mc-' + key + '" class="search plain" type="text" autocomplete="off" spellcheck="false" placeholder="stream ID, e.g. pasko' + key + '">';
+    };
+    return '<div class="mc-setup"><div class="mc-form-card"><h1>🎥 Camera collage</h1>' +
+      '<p class="muted">The finish line big and wide, the ' + cats.join(', ') + ' cameras small beside it, with the live race clocks. ' +
+      'Type the VDO.Ninja stream ID of each camera phone (the word after <b>push=</b> in that phone\'s link).</p>' +
+      '<form id="mc-form" class="m-form" autocomplete="off">' + field('finish', '🏁 Finish line (big, wide)') +
+      cats.map(function (c) { return field(catKey(c), c + ' camera'); }).join('') +
+      '<label for="mc-sound">Sound</label><select id="mc-sound" class="search plain"><option value="finish">Finish line sound only</option><option value="none">No sound</option></select>' +
+      '<button class="m-go" type="submit">Open the camera collage</button></form>' +
+      '<p class="muted" style="font-size:13px">Keep this link private: anyone with it can watch the raw cameras. Bookmark it for race day.</p></div></div>';
+  }
+  function viewMulticam() {
+    var q = mcQ(), cats = DATA.funrun.categories, i = DATA.info;
+    var any = q.finish || cats.some(function (c) { return q[catKey(c)]; });
+    if (!any) return mcSetup();
+    var sound = String(q.sound || 'finish').toLowerCase();
+    return '<div class="mc" id="mc"><div class="mc-stage">' +
+      '<div class="mc-main">' + mcCam('finish', MC_BRAND + ' FINISH', q, sound === 'finish') + '<span class="mc-tag mc-live"><i></i>' + MC_BRAND + ' FINISH</span></div>' +
+      '<div class="mc-side">' + cats.map(function (c) {
+        var k = catKey(c);
+        return '<div class="mc-tile c-' + k + '">' + mcCam(k, MC_BRAND + ' ' + c, q, sound === k) + '<span class="mc-tag bg-' + k + '">' + esc(MC_BRAND + ' ' + c) + '</span></div>';
+      }).join('') + '</div>' +
+      '<div class="mc-band"><div class="mc-ev">' + (i.logo ? '<img src="' + safeUrl(i.logo) + '" alt="" referrerpolicy="no-referrer" onerror="this.remove()">' : '') +
+      '<div><small>' + esc(i.eventName) + '</small><b>Fun Run · LIVE</b></div></div>' +
+      cats.map(function (c) {
+        var k = catKey(c);
+        return '<div class="mc-clk"><span class="mc-cat bg-' + k + '">' + esc(c) + '</span><span class="mc-dig" data-rclock="' + esc(c) + '"></span><small data-rclockst="' + esc(c) + '" data-short></small></div>';
+      }).join('') +
+      '<div class="mc-now"><small>Time</small><span id="rclk-now"></span></div></div>' +
+      '</div></div>';
+  }
+  function mcOpen() {                              // the setup form → the collage link
+    var p = new URLSearchParams();
+    p.set('page', 'multicam');
+    ['finish'].concat(DATA.funrun.categories.map(catKey)).forEach(function (k) {
+      var el = $('#mc-' + k), v = el ? String(el.value || '').trim() : '';
+      if (v) p.set(k, v);
+    });
+    var snd = $('#mc-sound');
+    if (snd && snd.value !== 'finish') p.set('sound', snd.value);
+    location.href = location.pathname + '?' + p.toString();
+  }
+
   // ---------------- RACE KIT & PAYMENT BOARD (?page=kits) ----------------
   // A wide public board for a TV at the kit-claiming area: every runner with a bib, whether the payment is
   // verified and whether the race bib & kit were claimed. Wide screens show one category page at a time and
@@ -3194,11 +3304,11 @@ window.__startApp = function () {
     return hasGas() && !DATA.light && (document.visibilityState !== 'hidden' || state.page === 'overlay') && state.page !== 'marshal' && state.page !== 'qrcodes';
   }
   function wantRace() {
-    return state.page === 'live' || state.page === 'overlay' || state.page === 'winners' || state.page === 'podium' || state.page === 'clock' || ((state.page === 'funrun' || state.page === 'home') && !!(DATA.race && DATA.race.stations && DATA.race.stations.length));
+    return state.page === 'live' || state.page === 'overlay' || state.page === 'winners' || state.page === 'podium' || state.page === 'clock' || state.page === 'multicam' || ((state.page === 'funrun' || state.page === 'home') && !!(DATA.race && DATA.race.stations && DATA.race.stations.length));
   }
   function racePollEvery() {                    // how often the page asks "anything new?" (a tiny question)
     if (state.page === 'live' || state.page === 'overlay') return 1000;   // big-screen race board & stream overlay: every second
-    if (state.page === 'kits' || state.page === 'clock') return 2000;   // kit & payment board, race clock
+    if (state.page === 'kits' || state.page === 'clock' || state.page === 'multicam') return 2000;   // kit & payment board, race clock
     if (wantRace() && raceActive()) return 2000; // race pages while the race is on
     if (state.page === 'funrun') return 3000;    // Fun Run page: new registrations
     return 5000;
@@ -3237,7 +3347,7 @@ window.__startApp = function () {
 
   function updateRaceViews() {
     if (state.page === 'overlay') { ovUpdate(); return; }
-    if (state.page === 'clock') { clockTick(); return; }
+    if (state.page === 'clock' || state.page === 'multicam') { clockTick(); return; }
     if (state.page === 'podium') { podUpdate(); return; }
     if (state.page === 'winners') {
       var wy = window.scrollY;
@@ -3872,7 +3982,7 @@ window.__startApp = function () {
 
   var wakeLock = null;
   function keepAwake() {
-    if ((state.page !== 'marshal' && state.page !== 'live' && state.page !== 'kits' && state.page !== 'overlay' && state.page !== 'podium' && state.page !== 'clock') || !navigator.wakeLock || wakeLock) return;   // keep the screen on
+    if ((state.page !== 'marshal' && state.page !== 'live' && state.page !== 'kits' && state.page !== 'overlay' && state.page !== 'podium' && state.page !== 'clock' && state.page !== 'multicam') || !navigator.wakeLock || wakeLock) return;   // keep the screen on
     navigator.wakeLock.request('screen').then(function (l) { wakeLock = l; l.addEventListener('release', function () { wakeLock = null; }); }).catch(function () {});
   }
 
@@ -4849,7 +4959,7 @@ window.__startApp = function () {
     volleyball: function () { return viewSport('volleyball'); },
     pickleball: function () { return viewSport('pickleball'); },
     mlbb: function () { return viewSport('mlbb'); },
-    bingo: viewBingo, trees: viewTrees, mentors: viewMentors, marshal: viewMarshal, qrcodes: viewQr, live: viewLive, kits: viewKits, overlay: viewOverlay, winners: viewWinners, podium: viewPodium, myreg: viewMyReg, clock: viewClock,
+    bingo: viewBingo, trees: viewTrees, mentors: viewMentors, marshal: viewMarshal, qrcodes: viewQr, live: viewLive, kits: viewKits, overlay: viewOverlay, winners: viewWinners, podium: viewPodium, myreg: viewMyReg, clock: viewClock, multicam: viewMulticam,
     parade: function () { return viewProgramPage('parade'); }, ball: function () { return viewProgramPage('ball'); }
   };
 
@@ -5014,7 +5124,7 @@ window.__startApp = function () {
   // ---------------- QUICK LINKS BAR (always at the bottom of the public website) ----------------
   // Runner sign-in and marshal check-in one tap away. Not on the runner and staff pages themselves, the TV boards,
   // the race clock, the awarding screen, the OBS overlay or the QR code print page.
-  var QUICK_HIDE = ['marshal', 'myreg', 'live', 'kits', 'podium', 'clock', 'overlay', 'qrcodes'];
+  var QUICK_HIDE = ['marshal', 'myreg', 'live', 'kits', 'podium', 'clock', 'overlay', 'qrcodes', 'multicam'];
   function renderQuick() {
     var el = $('#quick');
     if (!el) return;
@@ -5046,7 +5156,7 @@ window.__startApp = function () {
     document.body.classList.toggle('marshal-mode', state.page === 'marshal');
     document.body.classList.toggle('staff-only', STAFF_ONLY);
     document.body.classList.toggle('runner-mode', state.page === 'myreg');
-    document.body.classList.toggle('board-mode', state.page === 'live' || state.page === 'kits' || state.page === 'podium' || state.page === 'clock');
+    document.body.classList.toggle('board-mode', state.page === 'live' || state.page === 'kits' || state.page === 'podium' || state.page === 'clock' || state.page === 'multicam');
     var see = state.page === 'overlay' || (state.page === 'clock' && !!clockBg());   // see-through page for OBS
     document.body.classList.toggle('overlay-mode', see);
     document.documentElement.classList.toggle('overlay-mode', see);
@@ -5056,7 +5166,8 @@ window.__startApp = function () {
     var app = $('#app'), keep = $('#fb-live');
     var built = false;
     if (state.page === 'overlay' && $('#ov')) ovUpdate();      // the stream overlay updates in place: pop-ups and the moving line keep going
-    else if (state.page === 'podium' && $('#awd')) podUpdate();   // the awarding screen keeps its place in the reveal
+    else if (state.page === 'podium' && $('#awd')) podUpdate();
+    else if (state.page === 'multicam' && ($('#mc') || $('#mc-form'))) clockTick();   // the cameras keep playing (and typed IDs stay): only the clocks change   // the awarding screen keeps its place in the reveal
     else {
       built = true;
       var html = (VIEWS[state.page] || viewHome)();
@@ -5093,7 +5204,7 @@ window.__startApp = function () {
     if (state.page === 'overlay') { keepAwake(); ovStart(); }
     if (state.page === 'podium') { keepAwake(); if (built) podStart(); }
     if (state.page === 'winners') refreshRace();
-    if (state.page === 'clock') { keepAwake(); refreshRace(); clockTick(); }
+    if (state.page === 'clock' || state.page === 'multicam') { keepAwake(); refreshRace(); clockTick(); }
     if (state.page === 'funrun') clockTick();
     if (state.page === 'live' || state.page === 'funrun') refreshRace();   // check for new check-ins right away
     if (state.page === 'funrun' && state.scrollToBib && $('#bib-sec')) { state.scrollToBib = false; ($('#bibq') || $('#bib-sec')).scrollIntoView({ block: 'center' }); }
@@ -5286,6 +5397,7 @@ window.__startApp = function () {
   document.addEventListener('submit', function (e) {
     if (e.target.id === 'm-form') { e.preventDefault(); mSubmit(); }
     if (e.target.id === 'm-login') { e.preventDefault(); mLogin(); }
+    if (e.target.id === 'mc-form') { e.preventDefault(); mcOpen(); }
     if (e.target.id === 'k-form') { e.preventDefault(); kitSearch(($('#k-q') || {}).value); }
     if (e.target.id === 'mr-form') { e.preventDefault(); mrCheck(); }
     if (e.target.id === 'hq-reply') { e.preventDefault(); hqSend(($('#hq-rtext') || {}).value, 'HQ', function () { HQ.draft = ''; hqDock(); }); }
