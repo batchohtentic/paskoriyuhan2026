@@ -937,6 +937,13 @@
   .mc .ov-pc-time small { font-size: calc(var(--u) * 17); }
   .mc .ov-pc-time b { font-size: calc(var(--u) * 46); }
   @media (prefers-reduced-motion: reduce) { .mc-stat.flash { animation: none; } }
+  .mc-cam video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: #000; }
+  .mc-off[hidden] { display: none; }
+  .mc-src { display: grid; gap: 6px; }
+  .mc-src label { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+  .mc-pick { display: grid; gap: 6px; }
+  .mc-pick[hidden] { display: none; }
+  .mc-pick .btn { justify-self: start; }
   .mc-setup { min-height: 100vh; display: grid; place-items: center; padding: 24px 16px; background: var(--bg); color: var(--ink); overflow: auto; }
   .mc-form-card { width: min(520px, 100%); display: grid; gap: 12px; padding: 22px; border-radius: 20px; background: #fff; border: 1.5px solid var(--line); box-shadow: var(--shadow); }
   .mc-form-card h1 { margin: 0; font-size: 24px; }
@@ -3147,6 +3154,10 @@ window.__startApp = function () {
     return u;
   }
   function mcCam(key, label, q, sound) {
+    if (key === 'finish' && /^local\b/i.test(String(q.finish || ''))) {   // the camera plugged into this laptop: shown directly, no delay
+      return '<div class="mc-cam"><video id="mc-local" autoplay muted playsinline></video>' +
+        '<div class="mc-off" id="mc-local-msg" hidden><b>' + esc(label) + '</b><span></span></div></div>';
+    }
     var src = mcSrc(q[key], sound);
     return '<div class="mc-cam">' + (src ? '<iframe src="' + esc(src) + '" title="' + esc(label) + ' camera" allow="autoplay; fullscreen; picture-in-picture"></iframe>' :
       '<div class="mc-off"><b>' + esc(label) + '</b><span>Camera not connected<br>add &amp;' + esc(key) + '=STREAMID to the link</span></div>') + '</div>';
@@ -3154,12 +3165,18 @@ window.__startApp = function () {
   function mcSetup() {                             // no cameras in the link yet: a small form that builds it
     var cats = DATA.funrun.categories;
     var field = function (key, label) {
-      return '<label for="mc-' + key + '">' + label + '</label><input id="mc-' + key + '" class="search plain" type="text" autocomplete="off" spellcheck="false" placeholder="stream ID, e.g. pasko' + key + '">';
+      return '<label for="mc-' + key + '">' + label + '</label><input id="mc-' + key + '" class="search plain" type="text" autocomplete="off" spellcheck="false" placeholder="stream ID, e.g. ohtentic-' + key + '">';
     };
+    var finish = '<label>🏁 Finish line camera (big, wide)</label><div class="mc-src">' +
+      '<label><input type="radio" name="mc-fsrc" value="local" checked> 💻 Camera plugged into this laptop</label>' +
+      '<label><input type="radio" name="mc-fsrc" value="phone"> 📱 A phone (VDO.Ninja stream ID)</label></div>' +
+      '<div id="mc-pick-local" class="mc-pick"><select id="mc-cam" class="search plain"><option value="">This laptop\'s camera (default)</option></select>' +
+      '<button type="button" class="btn ghost sm" data-mc-find>🔍 Find cameras</button><small class="muted" id="mc-cam-msg">Plug in the webcam or capture card first, then tap Find cameras.</small></div>' +
+      '<div id="mc-pick-phone" class="mc-pick" hidden><input id="mc-finish" class="search plain" type="text" autocomplete="off" spellcheck="false" placeholder="stream ID, e.g. ohtentic-finish"></div>';
     return '<div class="mc-setup"><div class="mc-form-card"><h1>🎥 Camera collage</h1>' +
       '<p class="muted">The finish line big and wide, the ' + cats.join(', ') + ' cameras small beside it, with the live race clocks. ' +
       'Type the VDO.Ninja stream ID of each camera phone (the word after <b>push=</b> in that phone\'s link).</p>' +
-      '<form id="mc-form" class="m-form" autocomplete="off">' + field('finish', '🏁 Finish line (big, wide)') +
+      '<form id="mc-form" class="m-form" autocomplete="off">' + finish +
       cats.map(function (c) { return field(catKey(c), c + ' camera'); }).join('') +
       '<label for="mc-sound">Sound</label><select id="mc-sound" class="search plain"><option value="finish">Finish line sound only</option><option value="none">No sound</option></select>' +
       '<button class="m-go" type="submit">Open the camera collage</button></form>' +
@@ -3227,14 +3244,88 @@ window.__startApp = function () {
     clockTick();
   }
   function mcStart() {
+    mcLocalStart();
     mcUpdate();
     if (!OV.raf && $('#ov-track')) OV.raf = requestAnimationFrame(ovFrame);
     if (!CLK.at && !CLK.busy) clockCheck(3);       // the race clocks follow Google's time, not the laptop's clock
   }
+  // The finish-line camera plugged into this laptop (USB webcam, or an HDMI camera through a USB capture card).
+  var MCL = { stream: null, busy: false, timer: 0 };
+  function mcLocalMsg(t) {
+    var m = $('#mc-local-msg');
+    if (!m) return;
+    m.hidden = !t;
+    m.querySelector('span').textContent = t;
+  }
+  function mcLocalStart() {
+    var v = $('#mc-local');
+    if (!v || MCL.busy) return;
+    if (MCL.stream && MCL.stream.active) { if (v.srcObject !== MCL.stream) v.srcObject = MCL.stream; return; }
+    var want = String(mcQ().finish || '').replace(/^local:?/i, '');   // the camera's name, as Chrome lists it (blank = default camera)
+    var md = navigator.mediaDevices;
+    if (!md || !md.getUserMedia) { mcLocalMsg('This browser cannot use a camera. Open the link in Chrome.'); return; }
+    MCL.busy = true;
+    var hd = function (id) {
+      var v = { width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 } };
+      if (id) v.deviceId = { exact: id };
+      return md.getUserMedia({ video: v, audio: false });
+    };
+    var again = function () { clearTimeout(MCL.timer); MCL.timer = setTimeout(mcLocalStart, 5000); };
+    var open = !want ? hd('') : md.getUserMedia({ video: true, audio: false }).then(function (tmp) {   // unlocks the camera names
+      tmp.getTracks().forEach(function (t) { t.stop(); });
+      return md.enumerateDevices();
+    }).then(function (list) {                      // the chosen camera by name – never another one (the laptop's own camera would film the operator)
+      var d = list.filter(function (x) { return x.kind === 'videoinput' && x.label === want; })[0];
+      if (!d) throw Object.assign(new Error('not connected'), { name: 'NotFoundError' });
+      return hd(d.deviceId);
+    });
+    open.then(function (st) {
+      MCL.busy = false; MCL.stream = st;
+      var el = $('#mc-local');
+      if (el) { el.srcObject = st; try { var pr = el.play(); if (pr && pr.catch) pr.catch(function () {}); } catch (err) {} }
+      mcLocalMsg('');
+      st.getVideoTracks().forEach(function (t) {
+        t.addEventListener('ended', function () { MCL.stream = null; mcLocalMsg('The laptop camera stopped (unplugged?). Plug it in again – it comes back by itself.'); again(); });
+      });
+    }).catch(function (e) {
+      MCL.busy = false;
+      var n = e && e.name;
+      if (n === 'NotAllowedError' || n === 'SecurityError') { mcLocalMsg('Camera blocked. Click the camera icon in Chrome\'s address bar → Always allow, then reload this page.'); return; }
+      if (n === 'NotReadableError' || n === 'AbortError') mcLocalMsg('The camera is busy in another app (Zoom, the Camera app, or a camera source in OBS). Close it there – trying again…');
+      else if (n === 'OverconstrainedError' || n === 'NotFoundError') mcLocalMsg((want ? '“' + want + '” is not connected.' : 'No camera found.') + ' Plug it in – trying again…');
+      else mcLocalMsg('The laptop camera could not start. Trying again…');
+      again();
+    });
+  }
+  function mcSrcUi() {                             // setup form: laptop camera or phone for the finish line
+    var r = document.querySelector('[name="mc-fsrc"]:checked'), local = !r || r.value === 'local';
+    var a = $('#mc-pick-local'), b = $('#mc-pick-phone');
+    if (a) a.hidden = !local;
+    if (b) b.hidden = local;
+  }
+  function mcFind() {                              // list the cameras plugged into this laptop (asks for the camera once)
+    var msg = $('#mc-cam-msg'), sel = $('#mc-cam');
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { if (msg) msg.textContent = 'This browser cannot use a camera. Use Chrome.'; return; }
+    if (msg) msg.textContent = 'Looking for cameras… allow the camera if Chrome asks.';
+    navigator.mediaDevices.getUserMedia({ video: true, audio: false }).then(function (st) {
+      st.getTracks().forEach(function (t) { t.stop(); });
+      return navigator.mediaDevices.enumerateDevices();
+    }).then(function (list) {
+      var cams = list.filter(function (d) { return d.kind === 'videoinput'; });
+      if (sel) sel.innerHTML = cams.map(function (d, i) { return '<option value="' + esc(d.label) + '">' + esc(d.label || 'Camera ' + (i + 1)) + '</option>'; }).join('') ||
+        '<option value="">No camera found</option>';
+      if (msg) msg.textContent = cams.length ? '✓ ' + cams.length + ' camera' + (cams.length > 1 ? 's' : '') + ' found – pick the finish-line camera.' : 'No camera found. Plug it in and tap Find cameras again.';
+    }).catch(function (e) {
+      if (msg) msg.textContent = e && e.name === 'NotAllowedError' ? 'Camera blocked: click the camera icon in the address bar → Always allow, then try again.'
+        : e && e.name === 'NotReadableError' ? 'The camera is busy in another app (Zoom, Camera app, OBS). Close it there and try again.' : 'Could not open the camera. Try again.';
+    });
+  }
   function mcOpen() {                              // the setup form → the collage link
     var p = new URLSearchParams();
     p.set('page', 'multicam');
-    ['finish'].concat(DATA.funrun.categories.map(catKey)).forEach(function (k) {
+    var src = document.querySelector('[name="mc-fsrc"]:checked');
+    if (!src || src.value === 'local') { var cam = $('#mc-cam'); p.set('finish', 'local' + (cam && cam.value ? ':' + cam.value : '')); }
+    DATA.funrun.categories.map(catKey).concat(src && src.value === 'phone' ? ['finish'] : []).forEach(function (k) {
       var el = $('#mc-' + k), v = el ? String(el.value || '').trim() : '';
       if (v) p.set(k, v);
     });
@@ -5391,6 +5482,8 @@ window.__startApp = function () {
       return;
     }
     if (e.target.closest('[data-install]')) { instGo(); return; }
+    if (e.target.closest('[data-mc-find]')) { mcFind(); return; }
+    if (e.target.name === 'mc-fsrc') { mcSrcUi(); return; }
     if (e.target.closest('[data-wl-ready]')) { var rc = $('#wl-readyc'); if (rc) rc.scrollIntoView({ block: 'start', behavior: 'smooth' }); return; }
     if (e.target.closest('[data-wl-back]')) { M.pick = ''; M.changing = true; M.error = ''; render(); window.scrollTo(0, 0); return; }
     t = e.target.closest('[data-wl-eye]');
