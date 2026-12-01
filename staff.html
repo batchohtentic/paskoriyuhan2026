@@ -883,7 +883,14 @@
   .mc-tile { --cc: #888; position: relative; background: #111; border-left: calc(var(--u) * 6) solid var(--cc); }
   .mc-tile + .mc-tile { border-top: calc(var(--u) * 4) solid #000; }
   .mc-tile.c-5km { --cc: var(--c5km); } .mc-tile.c-8km { --cc: var(--c8km); } .mc-tile.c-12km { --cc: var(--c12km); }
-  .mc-cam, .mc-cam iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #000; }
+  .mc-cam { position: absolute; inset: 0; width: 100%; height: 100%; background: #000; }
+  .mc-cam iframe { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; border: 0; background: transparent; color-scheme: normal; }
+  .mc-wait { position: absolute; inset: 0; display: grid; place-content: center; gap: calc(var(--u) * 8); padding: 0 calc(var(--u) * 20); text-align: center; color: #b9adad;
+    background: repeating-linear-gradient(45deg, #151111 0 calc(var(--u) * 20), #1b1515 calc(var(--u) * 20) calc(var(--u) * 40)); }
+  .mc-wait b { font-size: calc(var(--u) * 28); color: #eee; }
+  .mc-wait span { font-size: calc(var(--u) * 17); line-height: 1.45; }
+  .mc-main .mc-wait b { font-size: calc(var(--u) * 44); }
+  .mc-main .mc-wait span { font-size: calc(var(--u) * 26); }
   .mc-off { position: absolute; inset: 0; display: grid; place-content: center; gap: calc(var(--u) * 8); text-align: center; color: #9a8f8f;
     background: repeating-linear-gradient(45deg, #151111 0 calc(var(--u) * 20), #1b1515 calc(var(--u) * 20) calc(var(--u) * 40)); }
   .mc-off b { font-size: calc(var(--u) * 30); color: #ddd; }
@@ -952,7 +959,7 @@
   .mc-qr img { display: block; width: 112px; height: 112px; image-rendering: pixelated; }
   .mc-ph-tx { min-width: 0; display: grid; gap: 4px; }
   .mc-ph-tx code { font-size: 12px; overflow-wrap: anywhere; color: var(--ink2); }
-  .mc-ph-tx .btn { justify-self: start; }
+  .mc-ph-btns { display: flex; flex-wrap: wrap; gap: 6px; }
   .mc-bad { color: var(--red); font-weight: 700; }
   .mc-setup { min-height: 100vh; display: grid; place-items: center; padding: 24px 16px; background: var(--bg); color: var(--ink); overflow: auto; }
   .mc-form-card { width: min(520px, 100%); display: grid; gap: 12px; padding: 22px; border-radius: 20px; background: #fff; border: 1.5px solid var(--line); box-shadow: var(--shadow); }
@@ -3160,6 +3167,7 @@ window.__startApp = function () {
     else if (/^[\w-]{1,80}$/.test(v)) u = 'https://vdo.ninja/?view=' + encodeURIComponent(v);
     if (!u) return '';
     if (!/[?&]cleanoutput\b/i.test(u)) u += (u.indexOf('?') === -1 ? '?' : '&') + 'cleanoutput';
+    if (!/[?&]transparent\b/i.test(u)) u += '&transparent';        // until the video arrives, the tile's own "waiting" card shows through
     if (!sound && !/[?&]noaudio\b/i.test(u)) u += '&noaudio';
     return u;
   }
@@ -3169,7 +3177,8 @@ window.__startApp = function () {
         '<div class="mc-off" id="mc-local-msg" hidden><b>' + esc(label) + '</b><span></span></div></div>';
     }
     var src = mcSrc(q[key], sound);
-    return '<div class="mc-cam">' + (src ? '<iframe src="' + esc(src) + '" title="' + esc(label) + ' camera" allow="autoplay; fullscreen; picture-in-picture"></iframe>' :
+    return '<div class="mc-cam">' + (src ? '<div class="mc-wait"><b>' + esc(label) + '</b><span>⏳ Waiting for this camera…<br>On the phone: open its link or QR code, allow the camera, tap Start</span></div>' +
+      '<iframe src="' + esc(src) + '" title="' + esc(label) + ' camera" allow="autoplay; fullscreen; picture-in-picture"></iframe>' :
       '<div class="mc-off"><b>' + esc(label) + '</b><span>Camera not connected<br>add &amp;' + esc(key) + '=STREAMID to the link</span></div>') + '</div>';
   }
   function mcSetup() {                             // no cameras in the link yet: a small form that builds it
@@ -3334,7 +3343,8 @@ window.__startApp = function () {
       if (!ok) { box.innerHTML = name ? '<small class="mc-bad">Use only letters, numbers and dashes (at least 3).</small>' : ''; return; }
       var link = mcPushLink(name), cat = k === 'finish' ? 'FINISH' : k.toUpperCase();
       box.innerHTML = '<div class="mc-qr" data-mcqr="' + esc(link) + '"></div><div class="mc-ph-tx"><b>Scan with the ' + esc(cat) + ' phone</b>' +
-        '<code>' + esc(link) + '</code><button type="button" class="btn ghost sm" data-mc-copy="' + esc(link) + '">📋 Copy link</button></div>';
+        '<code>' + esc(link) + '</code><span class="mc-ph-btns"><button type="button" class="btn ghost sm" data-mc-copy="' + esc(link) + '">📋 Copy link</button>' +
+        '<a class="btn ghost sm" href="https://vdo.ninja/?view=' + encodeURIComponent(name) + '" target="_blank" rel="noopener">👁 Check this camera</a></span></div>';
     });
     try { localStorage.setItem(MC_KEY, JSON.stringify(keep)); } catch (err) {}
     mcQrs();
@@ -3373,6 +3383,10 @@ window.__startApp = function () {
     try { navigator.clipboard.writeText(link).then(function () { done(true); }, function () { done(false); }); } catch (err) { done(false); }
   }
   document.addEventListener('input', function (e) { if (e.target && e.target.closest && e.target.closest('#mc-form')) mcPhones(); });
+  document.addEventListener('keydown', function (e) {    // on the collage: R reloads the phone cameras
+    if (state.page !== 'multicam' || !$('#mc') || e.ctrlKey || e.metaKey || e.altKey || !/^r$/i.test(e.key)) return;
+    document.querySelectorAll('#mc iframe').forEach(function (f) { var u = f.src; f.src = 'about:blank'; setTimeout(function () { f.src = u; }, 300); });
+  });
 
   function mcSrcUi() {                             // setup form: laptop camera or phone for the finish line
     var r = document.querySelector('[name="mc-fsrc"]:checked'), local = !r || r.value === 'local';
