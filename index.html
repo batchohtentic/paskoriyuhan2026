@@ -961,6 +961,22 @@
   .mc-ph-tx code { font-size: 12px; overflow-wrap: anywhere; color: var(--ink2); }
   .mc-ph-btns { display: flex; flex-wrap: wrap; gap: 6px; }
   .mc-bad { color: var(--red); font-weight: 700; }
+  .mc-turns { position: absolute; right: calc(var(--u) * 18); top: calc(var(--u) * 14); z-index: 2; width: calc(var(--u) * 540); max-height: calc(var(--u) * 600);
+    overflow: hidden; display: grid; gap: calc(var(--u) * 10); padding: calc(var(--u) * 14) calc(var(--u) * 16); border-radius: calc(var(--u) * 16);
+    background: rgba(12, 6, 7, .78); box-shadow: 0 calc(var(--u) * 6) calc(var(--u) * 24) rgba(0, 0, 0, .45); pointer-events: none; }
+  .mc-turns[hidden] { display: none; }
+  .mc-tt { font-size: calc(var(--u) * 20); font-weight: 800; letter-spacing: .06em; color: #ffe9a8; }
+  .mc-tb { --cc: #888; display: grid; gap: calc(var(--u) * 7); padding-left: calc(var(--u) * 10); border-left: calc(var(--u) * 5) solid var(--cc); }
+  .mc-tb.c-5km { --cc: var(--c5km); } .mc-tb.c-8km { --cc: var(--c8km); } .mc-tb.c-12km { --cc: var(--c12km); }
+  .mc-th { display: flex; align-items: center; gap: calc(var(--u) * 12); font-size: calc(var(--u) * 20); color: rgba(255, 255, 255, .85); }
+  .mc-th > b { padding: calc(var(--u) * 2) calc(var(--u) * 12); border-radius: calc(var(--u) * 7); font-size: calc(var(--u) * 20); font-weight: 800; color: #fff; }
+  .mc-th span b { font-size: calc(var(--u) * 24); color: #fff; }
+  .mc-chips { display: flex; flex-wrap: wrap; gap: calc(var(--u) * 7); }
+  .mc-chips i { font-style: normal; font-weight: 800; font-size: calc(var(--u) * 22); font-variant-numeric: tabular-nums; line-height: 1;
+    padding: calc(var(--u) * 6) calc(var(--u) * 10); border-radius: calc(var(--u) * 8); background: rgba(255, 255, 255, .14); color: #fff; }
+  .mc-chips i.fin { background: rgba(46, 125, 50, .55); }
+  .mc-chips i.new { background: var(--gold); color: #3f2a00; box-shadow: 0 0 calc(var(--u) * 14) rgba(242, 183, 5, .7); }
+  .mc-chips i.more { background: none; color: rgba(255, 255, 255, .7); font-weight: 600; }
   .mc-setup { min-height: 100vh; display: grid; place-items: center; padding: 24px 16px; background: var(--bg); color: var(--ink); overflow: auto; }
   .mc-form-card { width: min(520px, 100%); display: grid; gap: 12px; padding: 22px; border-radius: 20px; background: #fff; border: 1.5px solid var(--line); box-shadow: var(--shadow); }
   .mc-form-card h1 { margin: 0; font-size: 24px; }
@@ -3177,7 +3193,7 @@ window.__startApp = function () {
         '<div class="mc-off" id="mc-local-msg" hidden><b>' + esc(label) + '</b><span></span></div></div>';
     }
     var src = mcSrc(q[key], sound);
-    return '<div class="mc-cam">' + (src ? '<div class="mc-wait"><b>' + esc(label) + '</b><span>⏳ Waiting for this camera…<br>On the phone: open its link or QR code, allow the camera, tap Start</span></div>' +
+    return '<div class="mc-cam">' + (src ? '<div class="mc-wait"><b>' + esc(label) + '</b><span>⏳ Waiting for this camera…<br>On the phone: scan its QR code (open in Chrome or Safari), tap Allow, keep the screen on</span></div>' +
       '<iframe src="' + esc(src) + '" title="' + esc(label) + ' camera" allow="autoplay; fullscreen; picture-in-picture"></iframe>' :
       '<div class="mc-off"><b>' + esc(label) + '</b><span>Camera not connected<br>add &amp;' + esc(key) + '=STREAMID to the link</span></div>') + '</div>';
   }
@@ -3200,7 +3216,7 @@ window.__startApp = function () {
       'Choose the finish-line camera, give each camera phone a private name, and let each phone scan its QR code.</p>' +
       '<form id="mc-form" class="m-form" autocomplete="off">' + finish +
       '<div class="mc-phones-h"><b>📱 Camera phones</b><button type="button" class="btn ghost sm" data-mc-names>🎲 Make camera names</button></div>' +
-      '<p class="muted mc-tip">Each phone scans its QR code below (or opens the link sent by Messenger), allows the camera, picks the back camera and taps Start. Its tile then shows that camera.</p>' +
+      '<p class="muted mc-tip">Each phone scans its QR code below (or opens the link sent by Messenger) and taps <b>Allow</b> for the camera: it starts sending by itself with the back camera, and its tile shows it. Keep the phone unlocked on that page.</p>' +
       cats.map(function (c) { return field(catKey(c), c + ' camera phone'); }).join('') +
       '<label for="mc-sound">Sound</label><select id="mc-sound" class="search plain"><option value="finish">Finish line sound only</option><option value="none">No sound</option></select>' +
       '<button class="m-go" type="submit">Open the camera collage</button></form>' +
@@ -3213,7 +3229,7 @@ window.__startApp = function () {
     var sound = String(q.sound || 'finish').toLowerCase();
     return '<div class="mc" id="mc"><div class="mc-stage">' +
       '<div class="mc-main">' + mcCam('finish', MC_BRAND + ' FINISH', q, sound === 'finish') + '<span class="mc-tag mc-live"><i></i>' + MC_BRAND + ' FINISH</span>' +
-      '<div class="ov-pop mc-pop" id="ov-pop" aria-live="polite"></div></div>' +
+      '<div class="ov-pop mc-pop" id="ov-pop" aria-live="polite"></div>' + (q.turns === '0' ? '' : '<div class="mc-turns" id="mc-turns" hidden></div>') + '</div>' +
       '<div class="mc-side">' + cats.map(function (c) {
         var k = catKey(c);
         return '<div class="mc-tile c-' + k + '">' + mcCam(k, MC_BRAND + ' ' + c, q, sound === k) + '<span class="mc-tag bg-' + k + '">' + esc(MC_BRAND + ' ' + c) + '</span>' +
@@ -3251,8 +3267,34 @@ window.__startApp = function () {
       (first.p.split || first.p.clock ? ' · ' + esc(first.p.split || first.p.clock) : '') + '</div>' : '';
     return '<div class="mc-l1">' + l1 + '</div>' + l2 + (first ? '<i class="mc-fb" data-first="' + esc(first.x.r.bib) + '"></i>' : '');
   }
+  // On the finish camera: the race bibs that reached each category's turning point – newest first, 🏁 = already finished.
+  var MC_TURN_MAX = 15;
+  function mcTurnsHtml() {
+    var r = DATA.race, now = mNow(), any = false;
+    if (!r || !r.passes) return '';
+    var blocks = DATA.funrun.categories.map(function (c) {
+      var t = trackRows(c), cp = t.cps[0], k = catKey(c), total = DATA.funrun.counts[c] || 0;
+      if (!cp) return '';
+      var list = [];
+      t.rows.forEach(function (x) { var p = x.ps[cp.name]; if (p) list.push({ bib: x.r.bib, t: p.t, fin: !!x.fin }); });
+      if (!list.length) return '';
+      any = true;
+      list.sort(function (a, b) { return b.t - a.t; });
+      var more = list.length - MC_TURN_MAX;
+      return '<div class="mc-tb c-' + k + '"><div class="mc-th"><b class="bg-' + k + '">' + esc(c) + '</b><span><b>' + fmt(list.length) + '</b> / ' + fmt(total) + ' reached the turn</span></div>' +
+        '<div class="mc-chips">' + list.slice(0, MC_TURN_MAX).map(function (x) {
+          return '<i class="' + (x.fin ? 'fin' : '') + (now - x.t < 60000 ? ' new' : '') + '">' + (x.fin ? '🏁' : '') + esc(x.bib) + '</i>';
+        }).join('') + (more > 0 ? '<i class="more">+' + fmt(more) + ' more</i>' : '') + '</div></div>';
+    }).join('');
+    return any ? '<div class="mc-tt">↩️ AT THE TURNING POINT</div>' + blocks : '';
+  }
   function mcUpdate() {                            // after every live update (about once a second): numbers, ticker, pop-ups
     if (!$('#mc')) return;
+    var tp = $('#mc-turns');
+    if (tp) {
+      var th = mcTurnsHtml();
+      if (tp._h !== th) { tp._h = th; tp.innerHTML = th; tp.hidden = !th; }
+    }
     DATA.funrun.categories.forEach(function (c) {
       var el = $('#mc-st-' + catKey(c));
       if (!el) return;
@@ -3328,7 +3370,9 @@ window.__startApp = function () {
     var r = document.querySelector('[name="mc-fsrc"]:checked');
     return DATA.funrun.categories.map(catKey).concat(r && r.value === 'phone' ? ['finish'] : []);
   }
-  function mcPushLink(name) { return 'https://vdo.ninja/?push=' + encodeURIComponent(name) + '&mvb=1500'; }
+  // &webcam&autostart: the phone starts sending as soon as the camera is allowed (no setup screen, no start button to miss);
+  // &facing=rear: the back camera. The collage shows the phone the moment it sends.
+  function mcPushLink(name) { return 'https://vdo.ninja/?push=' + encodeURIComponent(name) + '&webcam&autostart&facing=rear&mvb=1500'; }
   function mcPhones() {                            // the link and QR code under each camera name
     var keep = {};
     ['finish'].concat(DATA.funrun.categories.map(catKey)).forEach(function (k) {
