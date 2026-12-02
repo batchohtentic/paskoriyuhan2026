@@ -981,6 +981,49 @@
   .mc-form-card { width: min(520px, 100%); display: grid; gap: 12px; padding: 22px; border-radius: 20px; background: #fff; border: 1.5px solid var(--line); box-shadow: var(--shadow); }
   .mc-form-card h1 { margin: 0; font-size: 24px; }
   .mc-form-card p { margin: 0; }
+  /* ---------- 🎽 race kit claiming frame (?page=kitframe) ---------- */
+  html.kf-mode, html.kf-mode body { background: transparent; }
+  body.kf-mode { overflow: hidden; min-height: 0; padding-bottom: 0 !important; }
+  body.kf-mode .top, body.kf-mode .updated, body.kf-mode .foot, body.kf-mode #sport-bg, body.kf-mode #quick { display: none !important; }
+  .kf { position: fixed; inset: 0; z-index: 5; overflow: hidden; background: transparent; color: #fff; }
+  .kf.bg-green { background: #00b140; }
+  .kf-stage { --u: calc(min(100vw, 177.7778vh) / 1920); position: absolute; left: 50%; top: 50%; width: min(100vw, 177.7778vh); height: min(56.25vw, 100vh); transform: translate(-50%, -50%); }
+  .kf-edge { position: absolute; inset: 0; border: calc(var(--u) * 14) solid var(--pine); box-shadow: inset 0 0 0 calc(var(--u) * 5) var(--gold); pointer-events: none; }
+  .kf-top { position: absolute; left: 0; right: 0; top: 0; height: calc(var(--u) * 132); display: flex; align-items: center; gap: calc(var(--u) * 22); padding: 0 calc(var(--u) * 40);
+    background: linear-gradient(90deg, var(--pine-ink), var(--pine2) 55%, var(--pine)); border-bottom: calc(var(--u) * 6) solid var(--gold); }
+  .kf-logo { width: calc(var(--u) * 100); height: calc(var(--u) * 100); border-radius: 50%; background: #fff; object-fit: contain; padding: calc(var(--u) * 4); box-shadow: 0 0 0 calc(var(--u) * 4) var(--gold); }
+  .kf-ttl small { display: block; font-size: calc(var(--u) * 24); font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #ffe9a8; }
+  .kf-ttl b { display: block; font-size: calc(var(--u) * 58); line-height: 1.05; letter-spacing: .01em; }
+  .kf-live { margin-left: auto; display: flex; align-items: center; gap: calc(var(--u) * 22); }
+  .kf-pill { display: inline-flex; align-items: center; gap: calc(var(--u) * 10); padding: calc(var(--u) * 8) calc(var(--u) * 20); border-radius: 999px; background: var(--red);
+    font-size: calc(var(--u) * 30); font-weight: 800; letter-spacing: .06em; box-shadow: 0 0 0 calc(var(--u) * 3) rgba(255, 255, 255, .85); }
+  .kf-pill i { width: calc(var(--u) * 16); height: calc(var(--u) * 16); border-radius: 50%; background: #fff; animation: mcBlink 1.4s ease-in-out infinite; }
+  #kf-now { font-size: calc(var(--u) * 40); font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  #kf-now:empty { display: none; }
+  .kf-bot { position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--u) * 214); display: flex; align-items: stretch;
+    background: linear-gradient(180deg, #2a0609, #0b0606); border-top: calc(var(--u) * 6) solid var(--gold); }
+  .kf-what { display: grid; place-content: center; padding: 0 calc(var(--u) * 46); background: var(--gold); color: var(--pine-ink); text-align: center; }
+  .kf-what b { font-size: calc(var(--u) * 50); line-height: 1.05; }
+  .kf-what span { font-size: calc(var(--u) * 34); font-weight: 800; letter-spacing: .3em; }
+  .kf-info { flex: 1; min-width: 0; display: grid; align-content: center; gap: calc(var(--u) * 6); padding: 0 calc(var(--u) * 40); }
+  .kf-info div { font-size: calc(var(--u) * 46); font-weight: 800; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .kf-info small { font-size: calc(var(--u) * 19); color: rgba(255, 255, 255, .8); line-height: 1.3; }
+  .kf-info small b { display: block; overflow-wrap: anywhere; }
+  .kf-info small b { color: #ffe9a8; }
+  .kf-count { width: calc(var(--u) * 430); display: grid; align-content: center; gap: calc(var(--u) * 4); padding: 0 calc(var(--u) * 26); border-left: calc(var(--u) * 2) solid rgba(255, 255, 255, .15); }
+  .kf-count small { font-size: calc(var(--u) * 20); font-weight: 800; letter-spacing: .08em; color: #ffe9a8; }
+  .kf-big { font-size: calc(var(--u) * 34); font-weight: 700; color: rgba(255, 255, 255, .85); line-height: 1.1; }
+  .kf-big b { font-size: calc(var(--u) * 48); color: #fff; }
+  .kf-bars { display: grid; gap: calc(var(--u) * 4); margin-top: calc(var(--u) * 2); }
+  .kf-bar { display: grid; grid-template-columns: calc(var(--u) * 72) 1fr calc(var(--u) * 86); align-items: center; gap: calc(var(--u) * 10); font-size: calc(var(--u) * 18); }
+  .kf-bar span { padding: calc(var(--u) * 1) calc(var(--u) * 6); border-radius: calc(var(--u) * 5); font-weight: 800; text-align: center; }
+  .kf-bar i { height: calc(var(--u) * 12); border-radius: 999px; background: rgba(255, 255, 255, .15); overflow: hidden; }
+  .kf-bar em { display: block; height: 100%; border-radius: 999px; }
+  .kf-bar b { text-align: right; font-variant-numeric: tabular-nums; }
+  .kf-qr { display: grid; justify-items: center; align-content: center; gap: calc(var(--u) * 4); padding: 0 calc(var(--u) * 30) 0 calc(var(--u) * 22); }
+  .kf-qr-img { width: calc(var(--u) * 150); height: calc(var(--u) * 150); background: #fff; border-radius: calc(var(--u) * 10); padding: calc(var(--u) * 6); }
+  .kf-qr-img img { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
+  .kf-qr small { font-size: calc(var(--u) * 17); font-weight: 700; color: #ffe9a8; }
   /* big-screen board (?page=live) */
   body.board-mode .top, body.board-mode .updated, body.board-mode .foot { display: none; }
   body.board-mode .wrap { max-width: 1920px; }
@@ -1309,7 +1352,7 @@ window.__startApp = function () {
 
   // ---------------- helpers ----------------
   function $(s) { return document.querySelector(s); }
-  function isPage(p) { return p === 'marshal' || p === 'qrcodes' || p === 'live' || p === 'kits' || p === 'overlay' || p === 'winners' || p === 'podium' || p === 'myreg' || p === 'clock' || p === 'multicam' || PAGES.some(function (x) { return x.id === p; }); }
+  function isPage(p) { return p === 'marshal' || p === 'qrcodes' || p === 'live' || p === 'kits' || p === 'overlay' || p === 'winners' || p === 'podium' || p === 'myreg' || p === 'clock' || p === 'multicam' || p === 'kitframe' || PAGES.some(function (x) { return x.id === p; }); }
   function pageInfo(id) { return PAGES.filter(function (x) { return x.id === id; })[0] || PAGES[0]; }
   function esc(s) {
     return String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, function (c) {
@@ -3470,6 +3513,60 @@ window.__startApp = function () {
     location.href = location.pathname + '?' + p.toString();
   }
 
+  // ---------------- 🎽 RACE KIT CLAIMING FRAME for Facebook Live (?page=kitframe) ----------------
+  // A 1920×1080 frame around the camera: title, place and hours, the event logo, a LIVE bug, the time and a live
+  // "kits released" counter (from the same data as the kit board). The middle stays open for the camera:
+  //   &bg=green  → green middle (#00B140) for Chrome + OBS Window Capture + Color Key
+  //   (default)  → see-through middle for an OBS Browser Source
+  // Text options: &place=GPark Stage  &hours=3:00 PM – 9:00 PM  &counter=0 (no counter)  &qr=0 (no QR code)
+  var KF = { timer: 0 };
+  function kfQ() { var q = {}; try { new URLSearchParams(location.search).forEach(function (v, k) { q[k.toLowerCase()] = v; }); } catch (err) {} return q; }
+  function kfBg() { return /^green$/i.test(kfQ().bg || '') ? 'green' : 'clear'; }
+  function kfCounter() {
+    var f = DATA.funrun, list = f.runners.filter(function (r) { return r.bib; }), got = list.filter(function (r) { return r.kit; }).length;
+    return '<small>🎽 KITS RELEASED</small><div class="kf-big"><b>' + fmt(got) + '</b> / ' + fmt(list.length) + '</div><div class="kf-bars">' + f.categories.map(function (c) {
+      var mine = list.filter(function (r) { return r.cat === c; }), n = mine.filter(function (r) { return r.kit; }).length, pc = mine.length ? Math.round(n / mine.length * 100) : 0;
+      return '<div class="kf-bar"><span class="bg-' + catKey(c) + '">' + esc(c) + '</span><i><em class="bg-' + catKey(c) + '" style="width:' + pc + '%"></em></i><b>' + fmt(n) + '/' + fmt(mine.length) + '</b></div>';
+    }).join('') + '</div>';
+  }
+  function viewKitframe() {
+    var q = kfQ(), i = DATA.info, site = ovSite();
+    var place = q.place || 'GPark Stage', hours = q.hours || '3:00 PM – 9:00 PM';
+    var base = site ? site.replace(/[?#].*$/, '').replace(/\/?$/, '/') : '';
+    var link = base ? (/^https?:\/\//.test(base) ? '' : 'https://') + base + '?page=myreg' : '';
+    var counter = q.counter !== '0' && DATA.funrun.kitTracking !== false;
+    return '<div class="kf bg-' + kfBg() + '" id="kf"><div class="kf-stage">' +
+      '<div class="kf-edge"></div>' +
+      '<header class="kf-top">' + (i.logo ? '<img class="kf-logo" src="' + safeUrl(i.logo) + '" alt="" referrerpolicy="no-referrer" onerror="this.remove()">' : '') +
+      '<div class="kf-ttl"><small>' + esc(i.eventName) + '</small><b>🎽 RACE KIT CLAIMING</b></div>' +
+      '<div class="kf-live"><span class="kf-pill"><i></i>LIVE</span><span id="kf-now"></span></div></header>' +
+      '<footer class="kf-bot"><div class="kf-what"><b>SINGLET &amp; RACE BIB</b><span>RELEASING</span></div>' +
+      '<div class="kf-info"><div>📍 ' + esc(place) + '</div><div>🕒 ' + esc(hours) + '</div>' +
+      (link ? '<small>📱 Your bib &amp; singlet size: <b>' + esc(link.replace(/^https?:\/\//, '')) + '</b></small>' : '') + '</div>' +
+      (counter ? '<div class="kf-count" id="kf-count">' + kfCounter() + '</div>' : '') +
+      (q.qr !== '0' && link ? '<div class="kf-qr"><div class="kf-qr-img" data-kfqr="' + esc(link) + '"></div><small>My registration</small></div>' : '') +
+      '</footer></div></div>';
+  }
+  function kfStart() {                             // the clock every second, the QR code once, the counter with every data update
+    var tick = function () {
+      var el = $('#kf-now');
+      if (!el) { clearInterval(KF.timer); KF.timer = 0; return; }
+      el.textContent = new Date(nowSync()).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', second: '2-digit' });
+    };
+    tick();
+    if (!KF.timer) KF.timer = setInterval(tick, 1000);
+    var box = document.querySelector('.kf-qr-img[data-kfqr]');
+    if (box && !box.firstChild) {
+      var draw = function () {
+        var qq = window.qrcode(0, 'M'); qq.addData(box.getAttribute('data-kfqr')); qq.make();
+        box.innerHTML = '<img alt="QR code: my registration" src="' + qq.createDataURL(6, 2) + '">';
+      };
+      if (window.qrcode) draw();
+      else { var sc = document.createElement('script'); sc.src = QR_LIB; sc.onload = draw; document.head.appendChild(sc); }
+    }
+  }
+  function kfUpdate() { var c = $('#kf-count'); if (c) { var h = kfCounter(); if (c._h !== h) { c._h = h; c.innerHTML = h; } } }
+
   // ---------------- RACE KIT & PAYMENT BOARD (?page=kits) ----------------
   // A wide public board for a TV at the kit-claiming area: every runner with a bib, whether the payment is
   // verified and whether the race bib & kit were claimed. Wide screens show one category page at a time and
@@ -3604,14 +3701,14 @@ window.__startApp = function () {
   // only the small race update; posts in the Site tabs (scores, announcements, programs) reload the page data.
   var RP = { ver: DATA.raceVer || '', site: DATA.siteVer || '', busy: false, timer: null, n: 0 };
   function livePollWanted() {
-    return hasGas() && !DATA.light && (document.visibilityState !== 'hidden' || state.page === 'overlay') && state.page !== 'marshal' && state.page !== 'qrcodes';
+    return hasGas() && !DATA.light && (document.visibilityState !== 'hidden' || state.page === 'overlay' || state.page === 'kitframe') && state.page !== 'marshal' && state.page !== 'qrcodes';
   }
   function wantRace() {
     return state.page === 'live' || state.page === 'overlay' || state.page === 'winners' || state.page === 'podium' || state.page === 'clock' || state.page === 'multicam' || ((state.page === 'funrun' || state.page === 'home') && !!(DATA.race && DATA.race.stations && DATA.race.stations.length));
   }
   function racePollEvery() {                    // how often the page asks "anything new?" (a tiny question)
     if (state.page === 'live' || state.page === 'overlay' || state.page === 'multicam') return 1000;   // race board, stream overlay, camera collage: every second
-    if (state.page === 'kits' || state.page === 'clock') return 2000;   // kit & payment board, race clock
+    if (state.page === 'kits' || state.page === 'clock' || state.page === 'kitframe') return 2000;   // kit & payment board, race clock, kit claiming frame
     if (wantRace() && raceActive()) return 2000; // race pages while the race is on
     if (state.page === 'funrun') return 3000;    // Fun Run page: new registrations
     return 5000;
@@ -4286,7 +4383,7 @@ window.__startApp = function () {
 
   var wakeLock = null;
   function keepAwake() {
-    if ((state.page !== 'marshal' && state.page !== 'live' && state.page !== 'kits' && state.page !== 'overlay' && state.page !== 'podium' && state.page !== 'clock' && state.page !== 'multicam') || !navigator.wakeLock || wakeLock) return;   // keep the screen on
+    if ((state.page !== 'marshal' && state.page !== 'live' && state.page !== 'kits' && state.page !== 'overlay' && state.page !== 'podium' && state.page !== 'clock' && state.page !== 'multicam' && state.page !== 'kitframe') || !navigator.wakeLock || wakeLock) return;   // keep the screen on
     navigator.wakeLock.request('screen').then(function (l) { wakeLock = l; l.addEventListener('release', function () { wakeLock = null; }); }).catch(function () {});
   }
 
@@ -5263,7 +5360,7 @@ window.__startApp = function () {
     volleyball: function () { return viewSport('volleyball'); },
     pickleball: function () { return viewSport('pickleball'); },
     mlbb: function () { return viewSport('mlbb'); },
-    bingo: viewBingo, trees: viewTrees, mentors: viewMentors, marshal: viewMarshal, qrcodes: viewQr, live: viewLive, kits: viewKits, overlay: viewOverlay, winners: viewWinners, podium: viewPodium, myreg: viewMyReg, clock: viewClock, multicam: viewMulticam,
+    bingo: viewBingo, trees: viewTrees, mentors: viewMentors, marshal: viewMarshal, qrcodes: viewQr, live: viewLive, kits: viewKits, overlay: viewOverlay, winners: viewWinners, podium: viewPodium, myreg: viewMyReg, clock: viewClock, multicam: viewMulticam, kitframe: viewKitframe,
     parade: function () { return viewProgramPage('parade'); }, ball: function () { return viewProgramPage('ball'); }
   };
 
@@ -5428,7 +5525,7 @@ window.__startApp = function () {
   // ---------------- QUICK LINKS BAR (always at the bottom of the public website) ----------------
   // Runner sign-in and marshal check-in one tap away. Not on the runner and staff pages themselves, the TV boards,
   // the race clock, the awarding screen, the OBS overlay or the QR code print page.
-  var QUICK_HIDE = ['marshal', 'myreg', 'live', 'kits', 'podium', 'clock', 'overlay', 'qrcodes', 'multicam'];
+  var QUICK_HIDE = ['marshal', 'myreg', 'live', 'kits', 'podium', 'clock', 'overlay', 'qrcodes', 'multicam', 'kitframe'];
   function renderQuick() {
     var el = $('#quick');
     if (!el) return;
@@ -5463,6 +5560,8 @@ window.__startApp = function () {
     document.body.classList.toggle('board-mode', state.page === 'live' || state.page === 'kits' || state.page === 'podium' || state.page === 'clock' || state.page === 'multicam');
     var see = state.page === 'overlay' || (state.page === 'clock' && !!clockBg());   // see-through page for OBS
     document.body.classList.toggle('overlay-mode', see);
+    document.body.classList.toggle('kf-mode', state.page === 'kitframe');
+    document.documentElement.classList.toggle('kf-mode', state.page === 'kitframe');
     document.documentElement.classList.toggle('overlay-mode', see);
     renderNav();
     renderQuick();
@@ -5471,6 +5570,7 @@ window.__startApp = function () {
     var built = false;
     if (state.page === 'overlay' && $('#ov')) ovUpdate();      // the stream overlay updates in place: pop-ups and the moving line keep going
     else if (state.page === 'podium' && $('#awd')) podUpdate();
+    else if (state.page === 'kitframe' && $('#kf')) kfUpdate();   // the frame stays; only the counter changes
     else if (state.page === 'multicam' && ($('#mc') || $('#mc-form'))) { if ($('#mc')) mcUpdate(); }   // the cameras keep playing (and typed IDs stay): only the numbers change   // the awarding screen keeps its place in the reveal
     else {
       built = true;
@@ -5505,6 +5605,7 @@ window.__startApp = function () {
     if (state.page === 'qrcodes' && B.layout === 'mine') setTimeout(mbFit, 50);
     if (state.page === 'live') keepAwake();
     if (state.page === 'kits') { keepAwake(); kbFit(); kbTurn(); }
+    if (state.page === 'kitframe') { keepAwake(); kfStart(); }
     if (state.page === 'overlay') { keepAwake(); ovStart(); }
     if (state.page === 'podium') { keepAwake(); if (built) podStart(); }
     if (state.page === 'winners') refreshRace();
