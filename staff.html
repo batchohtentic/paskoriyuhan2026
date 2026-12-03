@@ -945,6 +945,20 @@
   .mc .ov-pc-time b { font-size: calc(var(--u) * 46); }
   @media (prefers-reduced-motion: reduce) { .mc-stat.flash { animation: none; } }
   .mc-cam video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: #000; }
+  /* 💬 Messenger in OBS: a pink tile is a hole (OBS Color Key, custom color #FF00FF). Pink, not green: the 5KM color, green shirts and
+     Christmas decorations in the finish camera must never disappear. Everything drawn over a hole is solid, so nothing turns pink-tinted. */
+  .mc-cam.mc-key { background: #ff00ff; }
+  .mc-keyed .mc-tag { box-shadow: none; }
+  .mc-keyed .mc-stat { background: #0b0606; padding-top: calc(var(--u) * 8); }
+  .mc-keyed .mc-stat.flash { animation-name: mcFlashKey; }
+  @keyframes mcFlashKey { 50% { background: #b8860b; } }
+  .mc-keyfin .mc-turns { background: #0c0607; box-shadow: none; }
+  .mc-keyfin .ov-pc { background: #14080a; box-shadow: none; }
+  .mc-keyfin .ov-pop { transition: none; }
+  /* &bg=clear (OBS Browser Source): the holes are see-through, so no Color Key is needed */
+  .mc.mc-clear, .mc-clear .mc-main, .mc-clear .mc-tile, .mc-clear .mc-cam.mc-key { background: transparent; }
+  .mc-tip p { margin: 0 0 6px; }
+  .mc-obs { display: block; margin: 2px 0 6px; padding: 6px 8px; border-radius: 6px; background: var(--line2, #eee); font-size: 12px; overflow-wrap: anywhere; color: var(--ink2); }
   .mc-off[hidden] { display: none; }
   .mc-src { display: grid; gap: 6px; }
   .mc-src label { display: flex; align-items: center; gap: 8px; font-weight: 600; }
@@ -3230,7 +3244,13 @@ window.__startApp = function () {
     if (!sound && !/[?&]noaudio\b/i.test(u)) u += '&noaudio';
     return u;
   }
+  function mcIsKey(v) { return /^key$/i.test(String(v || '').trim()); }   // &5km=key → a pink hole for a Messenger call in OBS
+  function mcClear() { return /^(clear|transparent)$/i.test(String(mcQ().bg || '')); }   // &bg=clear → see-through holes, for an OBS Browser Source
+  function mcObsLink() {                           // OBS Browser Source: every camera comes from OBS (webcam + Messenger call) under see-through holes
+    return location.origin + location.pathname.replace(/staff\.html$/i, '') + '?page=multicam&finish=key&' + DATA.funrun.categories.map(function (c) { return catKey(c) + '=key'; }).join('&') + '&bg=clear';
+  }
   function mcCam(key, label, q, sound) {
+    if (mcIsKey(q[key])) return '<div class="mc-cam mc-key" title="' + esc(label) + ': the Messenger video shows here in OBS (Color Key #FF00FF)"></div>';
     if (key === 'finish' && /^local\b/i.test(String(q.finish || ''))) {   // the camera plugged into this laptop: shown directly, no delay
       return '<div class="mc-cam"><video id="mc-local" autoplay muted playsinline></video>' +
         '<div class="mc-off" id="mc-local-msg" hidden><b>' + esc(label) + '</b><span></span></div></div>';
@@ -3242,25 +3262,36 @@ window.__startApp = function () {
   }
   function mcSetup() {                             // no cameras in the link yet: a small form that builds it
     var cats = DATA.funrun.categories;
-    var saved = mcSaved();
+    var saved = mcSaved(), how = mcHow(), fs = how.finish, ps = how.phones;
+    var on = function (yes) { return yes ? ' checked' : ''; };
     var field = function (key, label) {
       return '<label for="mc-' + key + '">' + label + '</label><input id="mc-' + key + '" class="search plain" type="text" autocomplete="off" spellcheck="false" placeholder="camera name, e.g. ohtentic-' + key + '-4821" value="' + esc(saved[key] || '') + '">' +
         '<div class="mc-ph" id="mc-ph-' + key + '"></div>';
     };
     var finish = '<label>🏁 Finish line camera (big, wide)</label><div class="mc-src">' +
-      '<label><input type="radio" name="mc-fsrc" value="local" checked> 💻 Camera plugged into this laptop</label>' +
-      '<label><input type="radio" name="mc-fsrc" value="phone"> 📱 A phone (VDO.Ninja stream ID)</label></div>' +
-      '<div id="mc-pick-local" class="mc-pick"><select id="mc-cam" class="search plain"><option value="">This laptop\'s camera (default)</option></select>' +
+      '<label><input type="radio" name="mc-fsrc" value="local"' + on(fs === 'local') + '> 💻 Camera plugged into this laptop</label>' +
+      '<label><input type="radio" name="mc-fsrc" value="key"' + on(fs === 'key') + '> 💬 Messenger video call (pink tile – OBS puts the call in)</label>' +
+      '<label><input type="radio" name="mc-fsrc" value="phone"' + on(fs === 'phone') + '> 📱 A phone with a VDO.Ninja link</label></div>' +
+      '<div id="mc-pick-local" class="mc-pick"' + (fs === 'local' ? '' : ' hidden') + '><select id="mc-cam" class="search plain"><option value="">This laptop\'s camera (default)</option></select>' +
       '<button type="button" class="btn ghost sm" data-mc-find>🔍 Find cameras</button><small class="muted" id="mc-cam-msg">Plug in the webcam or capture card first, then tap Find cameras.</small></div>' +
-      '<div id="mc-pick-phone" class="mc-pick" hidden><input id="mc-finish" class="search plain" type="text" autocomplete="off" spellcheck="false" placeholder="camera name, e.g. ohtentic-finish-4821" value="' + esc(saved.finish || '') + '">' +
+      '<div id="mc-pick-phone" class="mc-pick"' + (fs === 'phone' ? '' : ' hidden') + '><input id="mc-finish" class="search plain" type="text" autocomplete="off" spellcheck="false" placeholder="camera name, e.g. ohtentic-finish-4821" value="' + esc(saved.finish || '') + '">' +
       '<div class="mc-ph" id="mc-ph-finish"></div></div>';
     return '<div class="mc-setup"><div class="mc-form-card"><h1>🎥 Camera collage</h1>' +
       '<p class="muted">The finish line big and wide, the ' + cats.join(', ') + ' cameras small beside it, with the live race clocks. ' +
-      'Choose the finish-line camera, give each camera phone a private name, and let each phone scan its QR code.</p>' +
+      'Choose the finish-line camera and how the camera phones join.</p>' +
       '<form id="mc-form" class="m-form" autocomplete="off">' + finish +
-      '<div class="mc-phones-h"><b>📱 Camera phones</b><button type="button" class="btn ghost sm" data-mc-names>🎲 Make camera names</button></div>' +
+      '<label>📱 Camera phones (' + esc(cats.join(', ')) + ')</label><div class="mc-src">' +
+      '<label><input type="radio" name="mc-psrc" value="key"' + on(ps === 'key') + '> 💬 Messenger video call – pink tiles, OBS puts each phone in</label>' +
+      '<label><input type="radio" name="mc-psrc" value="vdo"' + on(ps === 'vdo') + '> 🔗 VDO.Ninja links (QR codes)</label></div>' +
+      '<div class="muted mc-tip" id="mc-key-tip"' + (fs === 'key' || ps === 'key' ? '' : ' hidden') + '><p>💬 <b>Messenger:</b> the camera phones join one Messenger group video call (back camera, microphone off) and this laptop joins it in Chrome. ' +
+      'The camera tiles become holes, and in OBS the cameras go <b>under</b> the collage. The clocks, turning-point bibs and ticker stay on top.</p>' +
+      '<p><b>Best: OBS Browser Source</b> with this link (all four tiles see-through; in OBS the webcam goes under the finish, the Messenger call under the phone tiles):</p>' +
+      '<code class="mc-obs">' + esc(mcObsLink()) + '</code><span class="mc-ph-btns"><button type="button" class="btn ghost sm" data-mc-copy="' + esc(mcObsLink()) + '" data-mc-done="✓ Copied – paste it in OBS">📋 Copy OBS link</button></span>' +
+      '<p>Or open the collage in Chrome with the button below: each <b style="color:#c0c">pink tile</b> is a hole for a <b>Color Key</b> filter (Custom color <b>#FF00FF</b>) on the Chrome window in OBS.</p></div>' +
+      '<div id="mc-pick-vdo"' + (ps === 'vdo' ? '' : ' hidden') + '>' +
+      '<div class="mc-phones-h"><b>📱 VDO.Ninja camera names</b><button type="button" class="btn ghost sm" data-mc-names>🎲 Make camera names</button></div>' +
       '<p class="muted mc-tip">Each phone scans its QR code below (or opens the link sent by Messenger) and taps <b>Allow</b> for the camera: it starts sending by itself with the back camera, and its tile shows it. Keep the phone unlocked on that page.</p>' +
-      cats.map(function (c) { return field(catKey(c), c + ' camera phone'); }).join('') +
+      cats.map(function (c) { return field(catKey(c), c + ' camera phone'); }).join('') + '</div>' +
       '<label for="mc-sound">Sound</label><select id="mc-sound" class="search plain"><option value="finish">Finish line sound only</option><option value="none">No sound</option></select>' +
       '<button class="m-go" type="submit">Open the camera collage</button></form>' +
       '<p class="muted" style="font-size:13px">Keep this link private: anyone with it can watch the raw cameras. Bookmark it for race day.</p></div></div>';
@@ -3270,7 +3301,8 @@ window.__startApp = function () {
     var any = q.finish || cats.some(function (c) { return q[catKey(c)]; });
     if (!any) return mcSetup();
     var sound = String(q.sound || 'finish').toLowerCase();
-    return '<div class="mc" id="mc"><div class="mc-stage">' +
+    var keyed = mcIsKey(q.finish) || cats.some(function (c) { return mcIsKey(q[catKey(c)]); });
+    return '<div class="mc' + (keyed ? ' mc-keyed' : '') + (mcIsKey(q.finish) ? ' mc-keyfin' : '') + (mcClear() ? ' mc-clear' : '') + '" id="mc"><div class="mc-stage">' +
       '<div class="mc-main">' + mcCam('finish', MC_BRAND + ' FINISH', q, sound === 'finish') + '<span class="mc-tag mc-live"><i></i>' + MC_BRAND + ' FINISH</span>' +
       '<div class="ov-pop mc-pop" id="ov-pop" aria-live="polite"></div>' + (q.turns === '0' ? '' : '<div class="mc-turns" id="mc-turns" hidden></div>') + '</div>' +
       '<div class="mc-side">' + cats.map(function (c) {
@@ -3409,9 +3441,8 @@ window.__startApp = function () {
   // Camera phones: a private name each (the VDO.Ninja stream ID), the phone's link and its QR code, remembered on this laptop.
   var MC_KEY = 'paskoriyuhan-multicam';
   function mcSaved() { try { return JSON.parse(localStorage.getItem(MC_KEY) || '{}') || {}; } catch (err) { return {}; } }
-  function mcPhoneKeys() {
-    var r = document.querySelector('[name="mc-fsrc"]:checked');
-    return DATA.funrun.categories.map(catKey).concat(r && r.value === 'phone' ? ['finish'] : []);
+  function mcPhoneKeys() {                         // the cameras that use a VDO.Ninja name
+    return (mcRadio('mc-psrc', 'key') === 'vdo' ? DATA.funrun.categories.map(catKey) : []).concat(mcRadio('mc-fsrc', 'local') === 'phone' ? ['finish'] : []);
   }
   // &webcam&autostart: the phone starts sending as soon as the camera is allowed (no setup screen, no start button to miss);
   // &facing=rear: the back camera. The collage shows the phone the moment it sends.
@@ -3466,7 +3497,8 @@ window.__startApp = function () {
     mcPhones();
   }
   function mcCopy(btn) {
-    var link = btn.getAttribute('data-mc-copy'), done = function (ok) { btn.textContent = ok ? '✓ Copied – paste it in Messenger' : '📋 Copy link'; };
+    var link = btn.getAttribute('data-mc-copy'), label = btn.textContent;
+    var done = function (ok) { btn.textContent = ok ? btn.getAttribute('data-mc-done') || '✓ Copied – paste it in Messenger' : label; };
     try { navigator.clipboard.writeText(link).then(function () { done(true); }, function () { done(false); }); } catch (err) { done(false); }
   }
   document.addEventListener('input', function (e) { if (e.target && e.target.closest && e.target.closest('#mc-form')) mcPhones(); });
@@ -3475,12 +3507,21 @@ window.__startApp = function () {
     document.querySelectorAll('#mc iframe').forEach(function (f) { var u = f.src; f.src = 'about:blank'; setTimeout(function () { f.src = u; }, 300); });
   });
 
-  function mcSrcUi() {                             // setup form: laptop camera or phone for the finish line
-    var r = document.querySelector('[name="mc-fsrc"]:checked'), local = !r || r.value === 'local';
-    var a = $('#mc-pick-local'), b = $('#mc-pick-phone');
-    if (a) a.hidden = !local;
-    if (b) b.hidden = local;
+  function mcSrcUi() {                             // setup form: where the finish camera and the camera phones come from (remembered on this laptop)
+    var f = mcRadio('mc-fsrc', 'local'), p = mcRadio('mc-psrc', 'key');
+    var a = $('#mc-pick-local'), b = $('#mc-pick-phone'), v = $('#mc-pick-vdo'), t = $('#mc-key-tip');
+    if (a) a.hidden = f !== 'local';
+    if (b) b.hidden = f !== 'phone';
+    if (v) v.hidden = p !== 'vdo';
+    if (t) t.hidden = f !== 'key' && p !== 'key';
+    try { localStorage.setItem(MC_KEY + '-src', JSON.stringify({ finish: f, phones: p })); } catch (err) {}
     mcPhones();
+  }
+  function mcRadio(name, dflt) { var r = document.querySelector('[name="' + name + '"]:checked'); return r ? r.value : dflt; }
+  function mcHow() {                               // last choice on this laptop; the camera phones join by Messenger unless VDO.Ninja was picked
+    var h = {};
+    try { h = JSON.parse(localStorage.getItem(MC_KEY + '-src') || '{}') || {}; } catch (err) {}
+    return { finish: /^(local|key|phone)$/.test(h.finish) ? h.finish : 'local', phones: /^(key|vdo)$/.test(h.phones) ? h.phones : 'key' };
   }
   function mcFind() {                              // list the cameras plugged into this laptop (asks for the camera once)
     var msg = $('#mc-cam-msg'), sel = $('#mc-cam');
@@ -3502,12 +3543,12 @@ window.__startApp = function () {
   function mcOpen() {                              // the setup form → the collage link
     var p = new URLSearchParams();
     p.set('page', 'multicam');
-    var src = document.querySelector('[name="mc-fsrc"]:checked');
-    if (!src || src.value === 'local') { var cam = $('#mc-cam'); p.set('finish', 'local' + (cam && cam.value ? ':' + cam.value : '')); }
-    DATA.funrun.categories.map(catKey).concat(src && src.value === 'phone' ? ['finish'] : []).forEach(function (k) {
-      var el = $('#mc-' + k), v = el ? String(el.value || '').trim() : '';
-      if (v) p.set(k, v);
-    });
+    var f = mcRadio('mc-fsrc', 'local'), ph = mcRadio('mc-psrc', 'key');
+    var named = function (k) { var el = $('#mc-' + k), v = el ? String(el.value || '').trim() : ''; if (v) p.set(k, v); };
+    if (f === 'local') { var cam = $('#mc-cam'); p.set('finish', 'local' + (cam && cam.value ? ':' + cam.value : '')); }
+    else if (f === 'key') p.set('finish', 'key');
+    else named('finish');
+    DATA.funrun.categories.map(catKey).forEach(function (k) { if (ph === 'key') p.set(k, 'key'); else named(k); });
     var snd = $('#mc-sound');
     if (snd && snd.value !== 'finish') p.set('sound', snd.value);
     location.href = location.pathname + '?' + p.toString();
@@ -5558,7 +5599,7 @@ window.__startApp = function () {
     document.body.classList.toggle('staff-only', STAFF_ONLY);
     document.body.classList.toggle('runner-mode', state.page === 'myreg');
     document.body.classList.toggle('board-mode', state.page === 'live' || state.page === 'kits' || state.page === 'podium' || state.page === 'clock' || state.page === 'multicam');
-    var see = state.page === 'overlay' || (state.page === 'clock' && !!clockBg());   // see-through page for OBS
+    var see = state.page === 'overlay' || (state.page === 'clock' && !!clockBg()) || (state.page === 'multicam' && mcClear());   // see-through page for OBS
     document.body.classList.toggle('overlay-mode', see);
     document.body.classList.toggle('kf-mode', state.page === 'kitframe');
     document.documentElement.classList.toggle('kf-mode', state.page === 'kitframe');
@@ -5724,7 +5765,7 @@ window.__startApp = function () {
     if (e.target.closest('[data-mc-names]')) { mcNames(); return; }
     t = e.target.closest('[data-mc-copy]');
     if (t) { mcCopy(t); return; }
-    if (e.target.name === 'mc-fsrc') { mcSrcUi(); return; }
+    if (e.target.name === 'mc-fsrc' || e.target.name === 'mc-psrc') { mcSrcUi(); return; }
     if (e.target.closest('[data-wl-ready]')) { var rc = $('#wl-readyc'); if (rc) rc.scrollIntoView({ block: 'start', behavior: 'smooth' }); return; }
     if (e.target.closest('[data-wl-back]')) { M.pick = ''; M.changing = true; M.error = ''; render(); window.scrollTo(0, 0); return; }
     t = e.target.closest('[data-wl-eye]');
