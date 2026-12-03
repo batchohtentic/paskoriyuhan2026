@@ -1139,11 +1139,16 @@
   .m-clockok.fix { color: #8a5a00; }
   .m-gun { background: #fff; border: 2px solid var(--gold); border-radius: 16px; padding: 12px 14px; display: grid; gap: 8px; }
   .m-gun > b { font-size: 17px; } .m-gun > span { font-size: 13px; color: var(--ink2); }
-  .m-gunbtns { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; }
-  .m-gunbtn { border: 0; border-radius: 12px; color: #fff; font: inherit; font-weight: 800; font-size: 17px; padding: 12px 10px; cursor: pointer; display: grid; gap: 2px; }
-  .m-gunbtn small { font-weight: 600; font-size: 12px; opacity: .92; }
+  .m-gunbtns { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
+  .m-gunbtn { border: 0; border-radius: 12px; color: #fff; font: inherit; font-weight: 800; font-size: 20px; padding: 16px 10px; cursor: pointer; display: grid; gap: 3px; justify-items: center; }
+  .m-gunbtn small { font-weight: 600; font-size: 12.5px; opacity: .95; }
+  .m-gunbtn.done { opacity: .6; }
+  .m-gunbtn.next { box-shadow: 0 0 0 4px var(--gold); }
+  .m-gunbtn i { font-style: normal; font-size: 11px; font-weight: 800; letter-spacing: .1em; background: var(--gold); color: #2a1d00; border-radius: 6px; padding: 1px 8px; }
   .m-gunmsg { font-size: 14px; font-weight: 700; }
-  .m-gunbtn.m-gunall { background: var(--pine); border-bottom: 4px solid var(--gold); font-size: 19px; padding: 14px 10px; }
+  .m-gunall { justify-self: center; display: grid; gap: 1px; text-align: center; font: inherit; font-size: 13px; font-weight: 700; color: var(--ink2); background: #fff;
+    border: 1px dashed var(--line); border-radius: 10px; padding: 7px 14px; cursor: pointer; }
+  .m-gunall small { font-weight: 600; font-size: 11.5px; color: var(--muted); }
   #m-clear { display: grid; }
   .m-clear-btn { justify-self: center; }
   .m-clear-box { display: grid; gap: 8px; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--line); background: #fff; font-size: 14px; }
@@ -2933,7 +2938,7 @@ window.__startApp = function () {
     var stations = ((DATA.race && DATA.race.stations) || []).filter(function (s) { return stType(s) !== 'hq'; });
     var opts = [['All', 'All stations']].concat((DATA.funrun.categories || []).map(function (c) { return ['cat:' + c, 'All ' + c + ' stations (turning point, start, finish)']; }))
       .concat(stations.map(function (s) { return [s.name, s.name]; }));
-    return '<section class="m-wrap hq-wrap">' + stationBar() +
+    return '<section class="m-wrap hq-wrap">' + stationBar() + '<div id="m-gun">' + gunPanel() + '</div>' +
       '<div class="hq-grid"><div><h2 class="hq-h">📡 Stations <small id="hq-upd"></small></h2><div id="hq-board">' + hqBoardHtml() + '</div></div>' +
       '<div><h2 class="hq-h">💬 Send a message</h2><form id="hq-form" class="card hq-form" autocomplete="off">' +
       '<label>To<select id="hq-to">' + opts.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (o[0] === HQ.to ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select></label>' +
@@ -3954,7 +3959,7 @@ window.__startApp = function () {
   // with name + PIN. Beside it, a live "is this phone ready?" check. Nothing private is shown before sign-in.
   var WL_ICON = { start: '🚦', checkpoint: '🔄', finish: '🏁', kit: '🎽', payment: '💳', hq: '📡' };
   var WL_JOB = { start: 'Check runners in and fire the 🔫 gun start', checkpoint: 'Check runners in at the turn', finish: 'Record every finisher’s time',
-    kit: 'Release race bibs and singlets', payment: 'Verify payment proofs', hq: 'Messages, 🎤 walkie-talkie and station status' };
+    kit: 'Release race bibs and singlets', payment: 'Verify payment proofs', hq: '🔫 START each race, messages, 🎤 walkie-talkie and station status' };
   var WL_GROUPS = [{ t: '🏃 On the race course', types: ['start', 'checkpoint', 'finish'] }, { t: '🎽 Registration & race kits', types: ['payment', 'kit'] },
     { t: '📡 Race control', types: ['hq'] }];
   var PERM = { asked: false };
@@ -4362,33 +4367,57 @@ window.__startApp = function () {
 
   // ---- 🔫 Start Line: the exact gun start of each category ----
   var G = { msg: '', pending: {} };
-  function gunCats() { return (M.station.cats && M.station.cats.length ? M.station.cats : (DATA.funrun && DATA.funrun.categories) || []); }
+  function gunOrder(cats) {                         // start order: the longest race goes first (12KM, 8KM, 5KM)
+    return cats.slice().sort(function (a, b) { return (parseFloat(b) || 0) - (parseFloat(a) || 0); });
+  }
+  function gunCats() { return gunOrder(M.station && M.station.cats && M.station.cats.length ? M.station.cats : (DATA.funrun && DATA.funrun.categories) || []); }
+  function gunState(ms) {                           // a saved start: 'run' (fired today), 'plan' (a time typed ahead in Site - Info), 'old' (a test from an earlier day)
+    if (!ms) return '';
+    var now = mNow();
+    return ms > now ? 'plan' : now - ms > 12 * 3600000 ? 'old' : 'run';
+  }
+  function gunDay(ms) { return new Date(ms).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); }
   function gunPanel() {
     var cats = gunCats();
     var gun = (DATA.race && DATA.race.gun) || {};
-    var pa = G.pending['*'], same = cats.length && cats.every(function (c) { return gun[c] && gun[c] === gun[cats[0]]; });
-    var all = cats.length > 1 ? '<button type="button" class="m-gunbtn m-gunall" data-gunall="1">🔫 START ALL · ' + cats.map(esc).join(' + ') +
-      '<small>' + (pa ? 'Not sent yet (' + esc(mClock(pa)) + ') – tap to send' : same ? 'All started ' + esc(mClock(gun[cats[0]])) : 'One tap: the same start time for every category') + '</small></button>' : '';
-    return '<div class="m-gun"><b>🔫 Gun start</b><span>Tap the moment the race starts. Finish times are measured from this exact time.' +
-      (all ? ' All categories start together? Use START ALL. Separate starts? Use each category’s button.' : '') + '</span>' + all +
+    var next = cats.filter(function (c) { return gunState(gun[c]) !== 'run' && !G.pending[c]; })[0];
+    var pa = G.pending['*'], same = cats.length && cats.every(function (c) { return gunState(gun[c]) === 'run' && gun[c] === gun[cats[0]]; });
+    var all = cats.length > 1 ? '<button type="button" class="m-gunall" data-gunall="1">🔫 Mass start instead: START ALL at one time' +
+      '<small>' + (pa ? 'Not sent yet (' + esc(mClock(pa)) + ') – tap to send' : same ? 'All started ' + esc(mClock(gun[cats[0]])) : 'Only if every race starts together') + '</small></button>' : '';
+    return '<div class="m-gun"><b>🔫 Gun start</b><span>' + (cats.length > 1 ? 'Each race has its own START. Tap it the moment that race’s gun fires: ' +
+      cats.map(esc).join(', then ') + '.' : 'Tap START the moment the gun fires.') + ' Finish times are measured from that exact moment.</span>' +
       '<div class="m-gunbtns">' + cats.map(function (c) {
-        var p = G.pending[c];
-        return '<button type="button" class="m-gunbtn bg-' + catKey(c) + '" data-gunstart="' + esc(c) + '">🔫 START ' + esc(c) +
-          '<small>' + (p ? 'Not sent yet (' + esc(mClock(p)) + ') – tap to send' : gun[c] ? 'Started ' + esc(mClock(gun[c])) : 'Not started yet') + '</small></button>';
-      }).join('') + '</div>' + (G.msg ? '<div class="m-gunmsg">' + esc(G.msg) + '</div>' : '') + '</div>';
+        var p = G.pending[c], s = gunState(gun[c]);
+        var sub = p ? 'Not sent yet (' + esc(mClock(p)) + ') – tap to send' : s === 'run' ? '✓ Started ' + esc(mClock(gun[c])) :
+          s === 'plan' ? 'Planned ' + esc(mClock(gun[c])) + ' – tap when the gun fires' : s === 'old' ? 'Old test start (' + esc(gunDay(gun[c])) + ') – tap when the gun fires' : 'Not started yet';
+        return '<button type="button" class="m-gunbtn bg-' + catKey(c) + (s === 'run' && !p ? ' done' : '') + (c === next ? ' next' : '') + '" data-gunstart="' + esc(c) + '">' +
+          (c === next ? '<i>NEXT</i>' : '') + '🔫 START ' + esc(c) + '<small>' + sub + '</small></button>';
+      }).join('') + '</div>' + (G.msg ? '<div class="m-gunmsg">' + esc(G.msg) + '</div>' : '') + all + '</div>';
+  }
+  function gunOldServer(res) {                       // Race HQ with the old Website.gs: the server only lets the Start Line start races
+    if (!(hqIsHq() && res && res.authError && /not available/i.test(res.error || ''))) return false;
+    G.msg = '⚠️ Race HQ can start races only after the new Website.gs is pasted in Apps Script (then Deploy → New version). Until then, use the Start Line phone.';
+    var el = $('#m-gun'); if (el) el.innerHTML = gunPanel();
+    return true;
   }
   function gunTap(cat) {
     var t = G.pending[cat] || mNow();               // the time of the tap, kept even if sending needs a retry
-    var gun = (DATA.race && DATA.race.gun) || {};
-    if (!G.pending[cat] && gun[cat] && !window.confirm(cat + ' already started at ' + mClock(gun[cat]) + '.\n\nReplace it with ' + mClock(t) + '?')) return;
+    var gun = (DATA.race && DATA.race.gun) || {}, cats = gunCats();
+    if (!G.pending[cat]) {
+      var before = cats.slice(0, cats.indexOf(cat)).filter(function (c) { return gunState(gun[c]) !== 'run' && !G.pending[c]; });
+      if (gunState(gun[cat]) === 'run') { if (!window.confirm(cat + ' already started at ' + mClock(gun[cat]) + '.\n\nReplace it with ' + mClock(t) + '?')) return; }
+      else if (before.length && !window.confirm('START ' + cat + ' now (' + mClock(t) + ')?\n\n' + before.join(' and ') + (before.length > 1 ? ' have' : ' has') +
+          ' not started yet – make sure this is the ' + cat + ' gun.\n\nThe time of your tap is kept, however long you take to answer.')) return;
+    }
     G.pending[cat] = t; G.msg = '🔫 Sending the ' + cat + ' start (' + mClock(t) + ')…';
     $('#m-gun').innerHTML = gunPanel();
     google.script.run.withSuccessHandler(function (res) {
-      if (staffAuthFail(res)) return;
+      if (gunOldServer(res) || staffAuthFail(res)) return;
       if (res && res.ok) {
         delete G.pending[cat];
         DATA.race = DATA.race || {}; DATA.race.gun = DATA.race.gun || {}; DATA.race.gun[cat] = res.gunMs;
-        G.msg = '✅ ' + cat + ' started at ' + res.clock + '. The race clock is running.';
+        var left = gunCats().filter(function (c) { return gunState(DATA.race.gun[c]) !== 'run' && !G.pending[c]; });
+        G.msg = '✅ ' + cat + ' started at ' + res.clock + '. Its race clock is running.' + (left.length ? ' Next: START ' + left[0] + '.' : '');
       } else G.msg = (res && res.error) || 'Not saved. Tap the button again.';
       var el = $('#m-gun'); if (el) el.innerHTML = gunPanel();
     }).withFailureHandler(function () {
@@ -4399,13 +4428,13 @@ window.__startApp = function () {
   function gunTapAll() {                              // mass start: every category gets the time of this one tap
     var cats = gunCats(), t = G.pending['*'] || mNow();
     var gun = (DATA.race && DATA.race.gun) || {};
-    var had = cats.filter(function (c) { return gun[c]; });
+    var had = cats.filter(function (c) { return gunState(gun[c]) === 'run'; });
     if (!G.pending['*'] && !window.confirm('START ALL – ' + cats.join(', ') + ' at ' + mClock(t) + '?' +
         (had.length ? '\n\nThis replaces the start already saved for ' + had.join(', ') + '.' : '') + '\n\nThe time of your tap is kept, however long you take to answer.')) return;
     G.pending['*'] = t; G.msg = '🔫 Sending the start of ' + cats.join(', ') + ' (' + mClock(t) + ')…';
     $('#m-gun').innerHTML = gunPanel();
     google.script.run.withSuccessHandler(function (res) {
-      if (staffAuthFail(res)) return;
+      if (gunOldServer(res) || staffAuthFail(res)) return;
       if (res && res.ok && res.cats && res.cats.length === cats.length) {
         delete G.pending['*'];
         DATA.race = DATA.race || {}; DATA.race.gun = DATA.race.gun || {};
@@ -4443,7 +4472,7 @@ window.__startApp = function () {
   }
   function stSub(s) {
     var t = stType(s);
-    if (t === 'hq') return 'Race HQ · messages & station status';
+    if (t === 'hq') return 'Race HQ · 🔫 race starts, messages & station status';
     if (t === 'finish') return 'Finish line · record finishers';
     if (t === 'start') return 'Start line · check runners in';
     if (t === 'payment') return 'Payment desk · verify payment proofs';
