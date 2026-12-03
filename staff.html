@@ -1146,6 +1146,7 @@
   .m-gunbtn.next { box-shadow: 0 0 0 4px var(--gold); }
   .m-gunbtn i { font-style: normal; font-size: 11px; font-weight: 800; letter-spacing: .1em; background: var(--gold); color: #2a1d00; border-radius: 6px; padding: 1px 8px; }
   .m-gunmsg { font-size: 14px; font-weight: 700; }
+  .m-gundone { gap: 6px; } .m-gundone > span { font-size: 14px; color: var(--ink); }
   .m-gunall { justify-self: center; display: grid; gap: 1px; text-align: center; font: inherit; font-size: 13px; font-weight: 700; color: var(--ink2); background: #fff;
     border: 1px dashed var(--line); border-radius: 10px; padding: 7px 14px; cursor: pointer; }
   .m-gunall small { font-weight: 600; font-size: 11.5px; color: var(--muted); }
@@ -2844,6 +2845,7 @@ window.__startApp = function () {
         if (res.now) HQ.skew = res.now - Date.now();
         hqTake(res.messages || []);
         if (res.board) HQ.board = res.board;
+        if (res.gun) gunSync(res.gun);
         hqRefresh();
       }
       HQ.timer = setTimeout(mPing, every);
@@ -2896,7 +2898,7 @@ window.__startApp = function () {
       .sendRaceMessage(staffReq({ text: text, to: to || 'HQ', since: HQ.last }));
   }
   function hqTo(m) {
-    return m.to === 'All' ? 'everyone' : /^cat:/.test(m.to) ? 'all ' + m.to.slice(4) + ' stations' : m.to === 'HQ' ? 'Race HQ' : m.to;
+    return m.to === 'All' ? 'everyone' : m.to === 'type:checkpoint' ? 'all turning points' : /^cat:/.test(m.to) ? 'all ' + m.to.slice(4) + ' stations' : m.to === 'HQ' ? 'Race HQ' : m.to;
   }
   function hqLogHtml(limit) {
     if (!HQ.msgs.length) return '<div class="hint">No messages yet.</div>';
@@ -2936,7 +2938,7 @@ window.__startApp = function () {
   // the Race HQ station: every station live, and messages to all / a category / one station
   function viewHq() {
     var stations = ((DATA.race && DATA.race.stations) || []).filter(function (s) { return stType(s) !== 'hq'; });
-    var opts = [['All', 'All stations']].concat((DATA.funrun.categories || []).map(function (c) { return ['cat:' + c, 'All ' + c + ' stations (turning point, start, finish)']; }))
+    var opts = [['All', 'All stations'], ['type:checkpoint', 'All turning points']].concat((DATA.funrun.categories || []).map(function (c) { return ['cat:' + c, 'All ' + c + ' stations (turning point, start, finish)']; }))
       .concat(stations.map(function (s) { return [s.name, s.name]; }));
     return '<section class="m-wrap hq-wrap">' + stationBar() + '<div id="m-gun">' + gunPanel() + '</div>' +
       '<div class="hq-grid"><div><h2 class="hq-h">📡 Stations <small id="hq-upd"></small></h2><div id="hq-board">' + hqBoardHtml() + '</div></div>' +
@@ -3845,7 +3847,7 @@ window.__startApp = function () {
     if (type === 'hq') return viewHq();
     if (type === 'kit') return viewKit();
     if (type === 'payment') return viewPayment();
-    return '<section class="m-wrap">' + stationBar() + (type === 'start' ? '<div id="m-gun">' + gunPanel() + '</div>' : '') +
+    return '<section class="m-wrap">' + stationBar() + (type === 'start' || type === 'finish' ? '<div id="m-gun">' + gunPanel() + '</div>' : '') +
       '<div class="m-clock" id="m-clock">' + esc(mClock(mNow())) + '</div>' +
       '<div class="m-clockok' + (CLK.use ? ' fix' : '') + '" id="m-clockok">' + clockNote() + '</div>' +
       '<form id="m-form" class="m-form" autocomplete="off"><label for="m-bib">Runner’s bib number</label>' +
@@ -3958,7 +3960,7 @@ window.__startApp = function () {
   // Step 1: a welcome header with the live race clocks, then the stations grouped by job. Step 2: the chosen station
   // with name + PIN. Beside it, a live "is this phone ready?" check. Nothing private is shown before sign-in.
   var WL_ICON = { start: '🚦', checkpoint: '🔄', finish: '🏁', kit: '🎽', payment: '💳', hq: '📡' };
-  var WL_JOB = { start: 'Check runners in and fire the 🔫 gun start', checkpoint: 'Check runners in at the turn', finish: 'Record every finisher’s time',
+  var WL_JOB = { start: 'Check runners in and fire the 🔫 gun start', checkpoint: 'Check runners in at the turn', finish: 'Record every finisher’s time and fire the 🔫 START of each race',
     kit: 'Release race bibs and singlets', payment: 'Verify payment proofs', hq: '🔫 START each race, messages, 🎤 walkie-talkie and station status' };
   var WL_GROUPS = [{ t: '🏃 On the race course', types: ['start', 'checkpoint', 'finish'] }, { t: '🎽 Registration & race kits', types: ['payment', 'kit'] },
     { t: '📡 Race control', types: ['hq'] }];
@@ -4366,7 +4368,7 @@ window.__startApp = function () {
   }
 
   // ---- 🔫 Start Line: the exact gun start of each category ----
-  var G = { msg: '', pending: {} };
+  var G = { msg: '', pending: {}, open: false, mine: {} };
   function gunOrder(cats) {                         // start order: the longest race goes first (12KM, 8KM, 5KM)
     return cats.slice().sort(function (a, b) { return (parseFloat(b) || 0) - (parseFloat(a) || 0); });
   }
@@ -4382,6 +4384,9 @@ window.__startApp = function () {
     var gun = (DATA.race && DATA.race.gun) || {};
     var next = cats.filter(function (c) { return gunState(gun[c]) !== 'run' && !G.pending[c]; })[0];
     var pa = G.pending['*'], same = cats.length && cats.every(function (c) { return gunState(gun[c]) === 'run' && gun[c] === gun[cats[0]]; });
+    var allRun = cats.length && cats.every(function (c) { return gunState(gun[c]) === 'run' && !G.pending[c]; }) && !pa;
+    if (allRun && !G.open) return '<div class="m-gun m-gundone"><b>🔫 All races started</b><span>' + cats.map(function (c) { return '<b>' + esc(c) + '</b> ' + esc(mClock(gun[c])); }).join(' · ') +
+      '</span>' + (G.msg ? '<div class="m-gunmsg">' + esc(G.msg) + '</div>' : '') + '<button type="button" class="m-gunall" data-gunopen="1">Show the START buttons<small>to correct a start time</small></button></div>';
     var all = cats.length > 1 ? '<button type="button" class="m-gunall" data-gunall="1">🔫 Mass start instead: START ALL at one time' +
       '<small>' + (pa ? 'Not sent yet (' + esc(mClock(pa)) + ') – tap to send' : same ? 'All started ' + esc(mClock(gun[cats[0]])) : 'Only if every race starts together') + '</small></button>' : '';
     return '<div class="m-gun"><b>🔫 Gun start</b><span>' + (cats.length > 1 ? 'Each race has its own START. Tap it the moment that race’s gun fires: ' +
@@ -4394,9 +4399,34 @@ window.__startApp = function () {
           (c === next ? '<i>NEXT</i>' : '') + '🔫 START ' + esc(c) + '<small>' + sub + '</small></button>';
       }).join('') + '</div>' + (G.msg ? '<div class="m-gunmsg">' + esc(G.msg) + '</div>' : '') + all + '</div>';
   }
-  function gunOldServer(res) {                       // Race HQ with the old Website.gs: the server only lets the Start Line start races
-    if (!(hqIsHq() && res && res.authError && /not available/i.test(res.error || ''))) return false;
-    G.msg = '⚠️ Race HQ can start races only after the new Website.gs is pasted in Apps Script (then Deploy → New version). Until then, use the Start Line phone.';
+  function gunKnown(cats) {                         // the starts this screen knows about: the server refuses to overwrite one it doesn't
+    var gun = (DATA.race && DATA.race.gun) || {}, k = {};
+    cats.forEach(function (c) { k[c] = gunState(gun[c]) === 'run' ? gun[c] : 0; });
+    return k;
+  }
+  function gunConflict(res) {                        // started on another screen meanwhile: show it, ask again on the next tap
+    if (!(res && res.conflict)) return false;
+    G.pending = {}; DATA.race = DATA.race || {}; DATA.race.gun = res.gun || DATA.race.gun;
+    G.msg = '⚠️ ' + res.error;
+    var el = $('#m-gun'); if (el) el.innerHTML = gunPanel();
+    return true;
+  }
+  function gunSync(g) {                              // every ping: starts made on the Start Line, Finish Line or Race HQ show on all three
+    if (!g) return;
+    DATA.race = DATA.race || {};
+    var cur = DATA.race.gun || {}, next = {}, changed = false;
+    Object.keys(g).forEach(function (c) {
+      next[c] = G.mine[c] && Date.now() - G.mine[c] < 20000 ? cur[c] : g[c];   // just saved here: the ping may still carry the old time
+      if ((next[c] || null) !== (cur[c] || null)) changed = true;
+    });
+    if (!changed) return;
+    DATA.race.gun = next;
+    var el = $('#m-gun'); if (el) el.innerHTML = gunPanel();
+  }
+  function gunNotified(res) { return res && res.notified ? ' 📣 ' + (res.notified === 1 ? 'The turning point was' : 'All ' + res.notified + ' turning points were') + ' told.' : ''; }
+  function gunOldServer(res) {                       // Race HQ / Finish Line with the old Website.gs: the server only lets the Start Line start races
+    if (!(M.station && stType(M.station) !== 'start' && res && res.authError && /not available/i.test(res.error || ''))) return false;
+    G.msg = '⚠️ This screen can start races only after the new Website.gs is pasted in Apps Script (then Deploy → New version). Until then, use the Start Line phone.';
     var el = $('#m-gun'); if (el) el.innerHTML = gunPanel();
     return true;
   }
@@ -4409,21 +4439,22 @@ window.__startApp = function () {
       else if (before.length && !window.confirm('START ' + cat + ' now (' + mClock(t) + ')?\n\n' + before.join(' and ') + (before.length > 1 ? ' have' : ' has') +
           ' not started yet – make sure this is the ' + cat + ' gun.\n\nThe time of your tap is kept, however long you take to answer.')) return;
     }
+    var fix = gunState(gun[cat]) === 'run';
     G.pending[cat] = t; G.msg = '🔫 Sending the ' + cat + ' start (' + mClock(t) + ')…';
     $('#m-gun').innerHTML = gunPanel();
     google.script.run.withSuccessHandler(function (res) {
-      if (gunOldServer(res) || staffAuthFail(res)) return;
+      if (gunOldServer(res) || gunConflict(res) || staffAuthFail(res)) return;
       if (res && res.ok) {
-        delete G.pending[cat];
+        delete G.pending[cat]; G.mine[cat] = Date.now();
         DATA.race = DATA.race || {}; DATA.race.gun = DATA.race.gun || {}; DATA.race.gun[cat] = res.gunMs;
         var left = gunCats().filter(function (c) { return gunState(DATA.race.gun[c]) !== 'run' && !G.pending[c]; });
-        G.msg = '✅ ' + cat + ' started at ' + res.clock + '. Its race clock is running.' + (left.length ? ' Next: START ' + left[0] + '.' : '');
+        G.msg = '✅ ' + cat + (fix ? ' start corrected to ' + res.clock + '. Finish times count from this time.' : ' started at ' + res.clock + '. Its race clock is running.') + gunNotified(res) + (left.length ? ' Next: START ' + left[0] + '.' : '');
       } else G.msg = (res && res.error) || 'Not saved. Tap the button again.';
       var el = $('#m-gun'); if (el) el.innerHTML = gunPanel();
     }).withFailureHandler(function () {
       G.msg = 'No signal – the start time ' + mClock(t) + ' is kept on this phone. Tap ' + cat + ' again to send it.';
       var el = $('#m-gun'); if (el) el.innerHTML = gunPanel();
-    }).setGunStart(staffReq({ cat: cat, clientTime: t }));
+    }).setGunStart(staffReq({ cat: cat, clientTime: t, known: gunKnown([cat]) }));
   }
   function gunTapAll() {                              // mass start: every category gets the time of this one tap
     var cats = gunCats(), t = G.pending['*'] || mNow();
@@ -4434,12 +4465,12 @@ window.__startApp = function () {
     G.pending['*'] = t; G.msg = '🔫 Sending the start of ' + cats.join(', ') + ' (' + mClock(t) + ')…';
     $('#m-gun').innerHTML = gunPanel();
     google.script.run.withSuccessHandler(function (res) {
-      if (gunOldServer(res) || staffAuthFail(res)) return;
+      if (gunOldServer(res) || gunConflict(res) || staffAuthFail(res)) return;
       if (res && res.ok && res.cats && res.cats.length === cats.length) {
         delete G.pending['*'];
         DATA.race = DATA.race || {}; DATA.race.gun = DATA.race.gun || {};
-        res.cats.forEach(function (c) { DATA.race.gun[c] = res.gunMs; delete G.pending[c]; });
-        G.msg = '✅ ' + res.cats.join(', ') + ' started at ' + res.clock + '. The race clocks are running.';
+        res.cats.forEach(function (c) { DATA.race.gun[c] = res.gunMs; delete G.pending[c]; G.mine[c] = Date.now(); });
+        G.msg = '✅ ' + res.cats.join(', ') + ' started at ' + res.clock + '. The race clocks are running.' + gunNotified(res);
       } else if (res && res.ok) {                    // an older script on the server: it saved one category only
         delete G.pending['*'];
         G.msg = '⚠️ Only ' + res.cat + ' was saved – the script needs the latest Website.gs. Tap each category’s START button now; each keeps its own tap time.';
@@ -4448,7 +4479,7 @@ window.__startApp = function () {
     }).withFailureHandler(function () {
       G.msg = 'No signal – the start time ' + mClock(t) + ' is kept on this phone. Tap START ALL again to send it.';
       var el = $('#m-gun'); if (el) el.innerHTML = gunPanel();
-    }).setGunStart(staffReq({ cats: cats, cat: cats[0], clientTime: t }));
+    }).setGunStart(staffReq({ cats: cats, cat: cats[0], clientTime: t, known: gunKnown(cats) }));
   }
 
   var wakeLock = null;
@@ -4473,7 +4504,7 @@ window.__startApp = function () {
   function stSub(s) {
     var t = stType(s);
     if (t === 'hq') return 'Race HQ · 🔫 race starts, messages & station status';
-    if (t === 'finish') return 'Finish line · record finishers';
+    if (t === 'finish') return 'Finish line · 🔫 race starts & record finishers';
     if (t === 'start') return 'Start line · check runners in';
     if (t === 'payment') return 'Payment desk · verify payment proofs';
     if (t === 'kit') return 'Kit claiming · release bibs & singlets';
@@ -5774,9 +5805,11 @@ window.__startApp = function () {
     t = e.target.closest('#awd');
     if (t) { podNext(); return; }                    // awarding screen: a click reveals the next place
     t = e.target.closest('[data-gunall]');
-    if (t) { gunTapAll(); return; }
+    if (t) { t.blur(); gunTapAll(); return; }
     t = e.target.closest('[data-gunstart]');
-    if (t) { gunTap(t.getAttribute('data-gunstart')); return; }
+    if (t) { t.blur(); gunTap(t.getAttribute('data-gunstart')); return; }   // blur: a scanner's Enter never presses it again
+    t = e.target.closest('[data-gunopen]');
+    if (t) { G.open = true; G.msg = ''; $('#m-gun').innerHTML = gunPanel(); return; }
     t = e.target.closest('[data-kbcat]');
     if (t) { KBD.cat = t.getAttribute('data-kbcat'); KBD.page = 0; $('#kb-tabs').innerHTML = kbTabs(); $('#kb-sum').innerHTML = kbSummary(); kbRedraw(); kbFit(); return; }
     t = e.target.closest('[data-trkcat]');
